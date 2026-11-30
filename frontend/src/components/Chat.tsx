@@ -22,7 +22,7 @@ export default function Chat() {
   };
 
   return (
-    <div className="flex flex-1/3 flex-col h-full p-4 bg-white rounded-3xl shadow-md border border-gray-100 dark:bg-slate-800">
+    <div className="flex flex-col h-full p-4 bg-white rounded-3xl shadow-md border border-gray-100 dark:bg-slate-800">
       <div className="pb-4 mb-4">
         <h3 className="text-lg font-bold text-gray-900 dark:text-white">
           Room Chat
@@ -50,25 +50,24 @@ export default function Chat() {
           </div>
         ))}
       </div>
-
-      <form
-        onSubmit={handleSendMessage}
-        className="flex gap-2 pt-2 border-t border-gray-100"
-      >
-        <input
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Escribe un mensaje..."
-          className="flex-grow bg-gray-50 border border-gray-200 rounded-full px-4 py-2.5 text-sm focus:outline-none focus:border-red-500 transition-colors"
-        />
-        <button
-          type="submit"
-          className="bg-red-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-red-700 transition-colors cursor-pointer"
-        >
-          Enviar
-        </button>
-      </form>
+<form
+  onSubmit={handleSendMessage}
+  className="flex min-w-0 w-full gap-2 pt-2 border-t border-gray-100 dark:border-slate-700"
+>
+  <input
+    type="text"
+    value={inputText}
+    onChange={(e) => setInputText(e.target.value)}
+    placeholder="Escribe un mensaje..."
+    className="min-w-0 flex-1 bg-gray-50 border border-gray-200 rounded-full px-4 py-2.5 text-sm focus:outline-none focus:border-red-500 transition-colors"
+  />
+  <button
+    type="submit"
+    className="shrink-0 bg-red-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-red-700 transition-colors cursor-pointer"
+  >
+    Enviar
+  </button>
+</form>
     </div>
   );
 }

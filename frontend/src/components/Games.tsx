@@ -7,7 +7,7 @@ export default function Games() {
   const [selectedGame, setSelectedGame] = useState(null);
 
   return (
-    <div className="flex flex-2/3 flex-col h-full border border-gray-100 rounded-3xl p-6 bg-white shadow-sm relative overflow-hidden dark:bg-slate-800">
+    <div className="flex md:flex-2/3 flex-col h-full border border-gray-100 rounded-3xl p-6 bg-white shadow-sm relative overflow-hidden dark:bg-slate-800">
       <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
         <div>
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">
@@ -26,7 +26,7 @@ export default function Games() {
         )}
       </div>
 
-      <div className="flex-grow flex items-center justify-center relative">
+      <div className="flex-grow flex items-center justify-center relative overflow-y-auto">
         <AnimatePresence mode="wait">
           {!selectedGame ? (
             <GamesMenu key="menu" onSelectGame={setSelectedGame} />

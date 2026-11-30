@@ -37,22 +37,26 @@ export default function Room() {
 
   return (
     <>
-      <AnimatePresence>
+<AnimatePresence>
         {isRestTime && (
-          <motion.div
-            key="panel-create"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={smoothTransition}
-            className="flex flex-col w-full h-screen p-6 gap-4 md:flex-row items-center justify-center border"
-          >
-            <Games />
-            <Chat />
-          </motion.div>
+<motion.div
+  key="panel-create"
+  initial={{ opacity: 0, scale: 0.95 }}
+  animate={{ opacity: 1, scale: 1 }}
+  exit={{ opacity: 0, scale: 0.95 }}
+  transition={smoothTransition}
+  className="flex flex-col w-full h-dvh pt-14 p-4 md:p-6 gap-3 md:gap-4 md:flex-row items-stretch justify-center overflow-hidden"
+>
+  <div className="w-full flex-1 min-h-0 overflow-y-auto md:h-full md:overflow-visible">
+    <Games />
+  </div>
+
+  <div className="w-full h-44 max-h-[30vh] shrink-0 md:h-full md:max-h-none md:w-96">
+    <Chat />
+  </div>
+</motion.div>
         )}
       </AnimatePresence>
-
       <motion.div
         layout
         transition={smoothTransition}

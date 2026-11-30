@@ -18,24 +18,44 @@ export default function Profile() {
   const bumpAvatar = useProfileStore((s) => s.bumpAvatar);
   const logout = useAuthStore((s) => s.logout);
 
-  const [isEditing, setIsEditing] = useState(false);
-  const [draftName, setDraftName] = useState("");
-  const [error, setError] = useState("");
+  const currentUsername = user?.username ?? "";
+  const [usernameInput, setUsernameInput] = useState<string | null>(null);
+  const usernameDraft = usernameInput ?? currentUsername;
+  const [submitState, setSubmitState] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchUser();
   }, [fetchUser]);
 
-  const handleSave = async () => {
-    if (draftName.trim() === "" || draftName === user?.username) {
-      setIsEditing(false);
+  const handleUsernameSubmit = async (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    const trimmed = usernameDraft.trim();
+
+    if (!trimmed) {
+      setSubmitState("error");
+      setErrorMessage("El username no puede estar vacío.");
       return;
     }
+
+    if (trimmed === currentUsername) {
+      setSubmitState("idle");
+      setErrorMessage(null);
+      return;
+    }
+
+    setSubmitState("saving");
+    setErrorMessage(null);
+
     try {
-      await updateUsername(draftName.trim());
-      setIsEditing(false);
+      await updateUsername(trimmed);
+      setUsernameInput(null);
+      setSubmitState("saved");
     } catch (err) {
-      setError(errMsg(err));
+      setSubmitState("error");
+      setErrorMessage(errMsg(err));
     }
   };
 
@@ -48,7 +68,8 @@ export default function Profile() {
       });
       bumpAvatar();
     } catch (err) {
-      setError(errMsg(err));
+      setSubmitState("error");
+      setErrorMessage(errMsg(err));
     }
   };
 
@@ -66,92 +87,88 @@ export default function Profile() {
       <div className="animate-pulse text-gray-500 p-8">Cargando perfil...</div>
     );
 
+  const isUnchanged = usernameDraft.trim() === currentUsername;
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-12">
-      <section className="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6 transition-colors">
-        <div className="flex items-center gap-6">
-          <div className="relative w-24 h-24 rounded-full bg-gray-100 dark:bg-slate-800 border-2 border-gray-200 dark:border-slate-700 overflow-hidden flex-shrink-0 shadow-inner">
-            <img
-              src={`/api/users/${String(user.id)}/avatar?v=${String(avatarVersion)}`}
-              alt={`Avatar de ${user.username}`}
-              className="w-full h-full object-cover"
+    <div className="max-w-4xl mx-auto space-y-8 my-4">
+      <section className="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex flex-col gap-6 transition-colors">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-6">
+            <div className="relative w-24 h-24 rounded-full bg-gray-100 dark:bg-slate-800 border-2 border-gray-200 dark:border-slate-700 overflow-hidden flex-shrink-0 shadow-inner">
+              <img
+                src={`/api/users/${String(user.id)}/avatar?v=${String(avatarVersion)}`}
+                alt={`Avatar de ${user.username}`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                Información de Perfil
+              </h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                {user.email}
+              </p>
+            </div>
+          </div>
+
+          <label className="px-5 py-2.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 text-sm font-semibold rounded-full transition-colors cursor-pointer border border-gray-200 dark:border-slate-700">
+            Change Profile Picture
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleAvatar(file);
+              }}
+            />
+          </label>
+        </div>
+
+        <form
+          onSubmit={(e) => void handleUsernameSubmit(e)}
+          className="pt-5 border-t border-gray-100 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-end gap-3"
+        >
+          <div className="flex-grow max-w-sm">
+            <label
+              htmlFor="username-input"
+              className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
+            >
+              Username
+            </label>
+            <input
+              id="username-input"
+              type="text"
+              value={usernameDraft}
+              onChange={(e) => {
+                setUsernameInput(e.target.value);
+                if (submitState !== "idle") setSubmitState("idle");
+                if (errorMessage) setErrorMessage(null);
+              }}
+              placeholder="Nuevo username"
+              className="w-full px-4 py-2.5 rounded-full border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-sm font-mono text-gray-900 dark:text-white focus:outline-none focus:border-red-600 transition-colors"
             />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Información de Perfil
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {user.email}
-            </p>
-          </div>
-        </div>
-        <label className="px-5 py-2.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 text-sm font-semibold rounded-full transition-colors cursor-pointer border border-gray-200 dark:border-slate-700">
-          Change Profile Picture
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleAvatar(file);
-            }}
-          />
-        </label>
-      </section>
 
-      <section className="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm transition-colors">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-6 pb-3 border-b border-gray-100 dark:border-slate-800">
-          Datos de la cuenta
-        </h2>
-        <div className="flex justify-between items-center gap-4">
-          <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
-            Nombre de usuario
-          </span>
-          {isEditing ? (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={draftName}
-                onChange={(e) => {
-                  setDraftName(e.target.value);
-                }}
-                className="px-3 py-1 border border-gray-300 rounded-full outline-none focus:border-red-600 dark:bg-slate-900 dark:text-white dark:border-slate-700"
-                autoFocus
-              />
-              <button
-                onClick={() => void handleSave()}
-                className="px-4 py-1 bg-red-600 text-white font-medium rounded-full hover:bg-red-700 transition-colors cursor-pointer"
-              >
-                Guardar
-              </button>
-              <button
-                onClick={() => {
-                  setIsEditing(false);
-                }}
-                className="px-4 py-1 bg-gray-200 text-gray-800 font-medium rounded-full hover:bg-gray-300 transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-4">
-              <span className="text-base font-semibold text-gray-900 dark:text-white">
-                {user.username}
-              </span>
-              <button
-                onClick={() => {
-                  setDraftName(user.username);
-                  setIsEditing(true);
-                }}
-                className="text-sm text-red-600 hover:text-red-800 font-medium transition-colors cursor-pointer"
-              >
-                Editar
-              </button>
-            </div>
+          <button
+            type="submit"
+            disabled={submitState === "saving" || isUnchanged}
+            className="px-6 py-2.5 rounded-full bg-gray-900 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer dark:bg-red-600 dark:hover:bg-red-500"
+          >
+            {submitState === "saving" ? "Guardando..." : "Update username"}
+          </button>
+
+          {submitState === "saved" && (
+            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 sm:pb-2.5">
+              Username actualizado
+            </span>
           )}
-        </div>
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+          {errorMessage && (
+            <span className="text-xs font-medium text-red-600 dark:text-red-400 sm:pb-2.5">
+              {errorMessage}
+            </span>
+          )}
+        </form>
       </section>
 
       <ConfirmEmailButton
@@ -162,9 +179,10 @@ export default function Profile() {
 
       <ActivityBoard />
 
-      <ChangePassword />
-
-      <SecurityPanel />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <SecurityPanel />
+        <ChangePassword />
+      </div>
 
       {user.role === "ADMIN" && <AdminPanel />}
 

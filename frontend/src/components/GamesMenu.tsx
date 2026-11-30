@@ -31,7 +31,7 @@ export default function GamesMenu({
       initial="hidden"
       animate="visible"
       exit={{ opacity: 0, scale: 0.95 }}
-      className="flex flex-col sm:flex-row items-center justify-center gap-6 w-full h-full py-8"
+      className="flex flex-col lg:flex-row items-center justify-center gap-6 w-full h-full py-8"
     >
       {games.map((game) => (
         <motion.div key={game.id} variants={itemVariants}>

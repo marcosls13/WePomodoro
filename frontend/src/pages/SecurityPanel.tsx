@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, post, errMsg } from "../api";
 import { useAuthStore } from "../authStore";
+import FormWrapper from "../components/FormWrapper";
+import { FormHeader } from "../components/FormHeader";
 
 export default function SecurityPanel() {
   const navigate = useNavigate();
@@ -71,58 +73,56 @@ export default function SecurityPanel() {
   };
 
   const input =
-    "w-full rounded-full border border-gray-300 bg-gray-50 px-5 py-3 text-sm focus:border-red-500 focus:outline-none dark:bg-slate-900 dark:text-white dark:border-slate-700";
+    "w-full px-4 py-3 border-2 border-black dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:border-red-600 dark:bg-slate-900 dark:text-white";
 
   return (
-    <section className="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm transition-colors space-y-6">
-      <h2 className="text-lg font-bold text-gray-900 dark:text-white pb-3 border-b border-gray-100 dark:border-slate-800">
-        Seguridad
-      </h2>
-      <p className="text-sm text-gray-600 dark:text-gray-300">
-        Verificación en dos pasos:{" "}
-        <strong>{enabled ? "activada" : "desactivada"}</strong>
-      </p>
-
-      <input
-        type="password"
-        placeholder="Tu contraseña"
-        value={password}
-        onChange={(e) => {
-          setPassword(e.target.value);
-        }}
-        className={input}
+    <FormWrapper>
+      <FormHeader
+        title="Two-Factor Authentication"
+        subtitle={`Verificación en dos pasos: ${enabled ? "activada" : "desactivada"}`}
       />
-
-      {codeSent && (
+      <div className="flex flex-col w-full gap-4 mt-4">
         <input
-          type="text"
-          placeholder="Código de 6 dígitos"
-          value={code}
+          type="password"
+          placeholder="Tu contraseña"
+          value={password}
           onChange={(e) => {
-            setCode(e.target.value);
+            setPassword(e.target.value);
           }}
           className={input}
         />
-      )}
 
-      <div className="flex gap-3">
-        <button
-          onClick={() => void (codeSent ? confirm() : requestCode())}
-          className="px-4 py-2 rounded-full bg-red-600 text-white text-sm font-semibold hover:bg-red-700 cursor-pointer"
-        >
-          {codeSent ? "Confirmar" : enabled ? "Desactivar" : "Activar"}
-        </button>
-        <button
-          onClick={() => void deleteAccount()}
-          className="px-4 py-2 rounded-full border border-red-600 text-red-600 text-sm font-semibold hover:bg-red-50 dark:hover:bg-slate-900 cursor-pointer"
-        >
-          Borrar cuenta
-        </button>
+        {codeSent && (
+          <input
+            type="text"
+            placeholder="Código de 6 dígitos"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value);
+            }}
+            className={input}
+          />
+        )}
+
+        <div className="flex gap-3">
+          <button
+            onClick={() => void (codeSent ? confirm() : requestCode())}
+            className="px-4 py-2 rounded-full bg-red-600 text-white text-sm font-semibold hover:bg-red-700 cursor-pointer"
+          >
+            {codeSent ? "Confirmar" : enabled ? "Desactivar" : "Activar"}
+          </button>
+          <button
+            onClick={() => void deleteAccount()}
+            className="px-4 py-2 rounded-full border border-red-600 text-red-600 text-sm font-semibold hover:bg-red-50 dark:hover:bg-slate-900 cursor-pointer"
+          >
+            Borrar cuenta
+          </button>
+        </div>
+
+        {message && (
+          <p className="text-sm text-gray-700 dark:text-gray-300">{message}</p>
+        )}
       </div>
-
-      {message && (
-        <p className="text-sm text-gray-700 dark:text-gray-300">{message}</p>
-      )}
-    </section>
+    </FormWrapper>
   );
 }

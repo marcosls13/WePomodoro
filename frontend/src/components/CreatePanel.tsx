@@ -118,7 +118,7 @@ export default function CreatePanel() {
           <div
             className={`flex flex-col items-center w-full transition-all duration-500 ease-out overflow-hidden
             ${mode === "create" ? "max-h-0 opacity-0 pointer-events-none transform translate-y-4" : "max-h-48 opacity-100 transform translate-y-0 mt-4"}
-            ${mode === "join" && "mt-0"}
+            ${mode === "join" ? "mt-0" : ""}
           `}
           >
             <div

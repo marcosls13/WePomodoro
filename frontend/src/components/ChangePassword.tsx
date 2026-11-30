@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api, errMsg } from "../api";
+import FormWrapper from "./FormWrapper";
+import { FormHeader } from "./FormHeader";
 import { PasswordField } from "./PasswordField";
-import { SubmitButton } from "./SubmitButton";
 
 export default function ChangePassword() {
   const [current, setCurrent] = useState("");
@@ -39,12 +40,16 @@ export default function ChangePassword() {
   };
 
   return (
-    <section className="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm transition-colors">
-      <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-6 pb-3 border-b border-gray-100 dark:border-slate-800">
-        Change password
-      </h2>
+    <FormWrapper>
+      <div className="border-b border-gray-100 dark:border-slate-800">
+        <FormHeader
+          title="Change Password"
+          subtitle="Update your account details"
+        />
+      </div>
+
       <form
-        className="space-y-4"
+        className="flex flex-col w-full gap-4 mt-4"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -59,37 +64,48 @@ export default function ChangePassword() {
             setCurrent(e.target.value);
           }}
         />
-        <PasswordField
-          id="new-password"
-          label="New password"
-          required
-          value={next}
-          onChange={(e) => {
-            setNext(e.target.value);
-          }}
-        />
-        <PasswordField
-          id="repeat-password"
-          label="Repeat the new password"
-          required
-          value={repeat}
-          onChange={(e) => {
-            setRepeat(e.target.value);
-          }}
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <PasswordField
+            id="new-password"
+            label="New password"
+            required
+            value={next}
+            onChange={(e) => {
+              setNext(e.target.value);
+            }}
+          />
+          <PasswordField
+            id="repeat-password"
+            label="Confirm password"
+            required
+            value={repeat}
+            onChange={(e) => {
+              setRepeat(e.target.value);
+            }}
+          />
+        </div>
+
         {message && (
           <p
-            className={
+            className={`text-xs font-medium ${
               failed
-                ? "text-sm text-red-600"
-                : "text-sm text-gray-700 dark:text-gray-300"
-            }
+                ? "text-red-600 dark:text-red-400"
+                : "text-emerald-600 dark:text-emerald-400"
+            }`}
           >
             {message}
           </p>
         )}
-        <SubmitButton>Change password</SubmitButton>
+
+        <div className="pt-2 flex justify-end">
+          <button
+            type="submit"
+            className="px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            Update password
+          </button>
+        </div>
       </form>
-    </section>
+    </FormWrapper>
   );
 }

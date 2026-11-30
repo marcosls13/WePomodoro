@@ -14,7 +14,6 @@ export default function TwoFactorAuthForm() {
 
   return (
     <FormWrapper>
-      <section className="flex flex-col items-center justify-center w-full py-4">
         <FormHeader
           title="Two-Factor Authentication"
           subtitle="Enter the 6-digit code from your authenticator app"
@@ -43,7 +42,6 @@ export default function TwoFactorAuthForm() {
         >
           Didn't receive a code? Resend
         </button>
-      </section>
     </FormWrapper>
   );
 }

@@ -1,7 +1,11 @@
+import StatCard from "./StatCard";
+
 export default function ActivityBoard() {
   const stats = {
     studyHours: 48.5,
     totalGamesWon: 34,
+    totalGamesLost: 12,
+    totalGamesPlayed: 46,
     currentStreak: 5,
   };
 
@@ -21,34 +25,28 @@ export default function ActivityBoard() {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="flex flex-col p-6 bg-gray-50 dark:bg-slate-950/50 border border-gray-200/60 dark:border-slate-800 rounded-2xl shadow-sm">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            Hours studied
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-gray-900 dark:text-white font-mono">
-              {stats.studyHours}
-            </span>
-            <span className="text-sm font-medium text-gray-500">hours</span>
-          </div>
-          <p className="text-xs text-gray-400 mt-4">Deepwork sessions</p>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          title="Hours studied"
+          value={stats.studyHours}
+          unit="hours"
+          subtitle="Deepwork sessions"
+        />
 
-        <div className="flex flex-col p-6 bg-gray-50 dark:bg-slate-950/50 border border-gray-200/60 dark:border-slate-800 rounded-2xl shadow-sm">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            Won Tournaments
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-red-600 dark:text-red-500 font-mono">
-              {stats.totalGamesWon}
-            </span>
-            <span className="text-sm font-medium text-gray-500">victories</span>
-          </div>
-          <p className="text-xs text-gray-400 mt-4">
-            Acummulated during rest time
-          </p>
-        </div>
+        <StatCard
+          title="Won Tournaments"
+          value={stats.totalGamesWon}
+          unit="victories"
+          subtitle="Accumulated during rest time"
+          valueClassName="text-red-600 dark:text-red-500"
+        />
+	<StatCard
+	  title="Lost TOurnaments"
+	  value={stats.totalGamesLost}
+	  unit="losses"
+	  subtitle="Accumulated during rest time"
+	  valueClassName="text-red-600 dark:text-red-500"
+	/>
       </div>
     </div>
   );

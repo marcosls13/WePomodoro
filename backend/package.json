@@ -20,8 +20,7 @@
     "test:types": "tsc -p test/tsconfig.json",
     "predev": "npm run db:generate",
     "prebuild": "npm run db:generate",
-    "test:api": "node --import tsx --test test/api.test.ts",
-    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "test": "vitest run",
     "pretest": "npm run db:generate",
     "pretest:api": "npm run db:generate",
     "start": "node dist/index.js",
@@ -36,7 +35,8 @@
     "express-rate-limit": "^8.7.1",
     "helmet": "^8.3.0",
     "nodemailer": "^10.0.15",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -51,7 +51,8 @@
     "prisma": "^7.10.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.71.0"
+    "typescript-eslint": "^8.71.0",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "prisma@7.10.0": true,

@@ -19,7 +19,9 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^8.4.0",
+    "socket.io": "^4.8.4",
     "tailwindcss": "^4.3.3",
+    "vitest": "^5.1.2",
     "zustand": "^5.0.15"
   },
   "devDependencies": {

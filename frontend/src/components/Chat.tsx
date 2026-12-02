@@ -1,24 +1,26 @@
-import { useState, type SubmitEvent } from "react";
+import { useSyncExternalStore, useState, type SubmitEvent } from "react";
+import { socket } from "../socket";
+import { request, subscribeRoom, getRoomSnapshot } from "../roomClient";
+import { errMsg } from "../api";
 
 export default function Chat() {
-  // Estado inicial con un mensaje de bienvenida del sistema
-  const [messages, setMessages] = useState([
-    { id: 1, sender: "Sistema", text: "¡Sala de enfoque iniciada con éxito!" },
-  ]);
+  const room = useSyncExternalStore(subscribeRoom, getRoomSnapshot);
+  const messages = room?.messages ?? [];
   const [inputText, setInputText] = useState("");
-
-  const handleSendMessage = (e: SubmitEvent) => {
-    e.preventDefault();
-    if (!inputText.trim()) return;
-
-    const newMessage = {
-      id: Date.now(),
-      sender: "Tú",
-      text: inputText,
-    };
-
-    setMessages((prev) => [...prev, newMessage]);
-    setInputText("");
+  const [error, setError] = useState("");
+  const handleSendMessage = (event: SubmitEvent) => {
+    event.preventDefault();
+    const value = inputText.trim();
+    if (!value) return;
+    setError("");
+    void request((ack) => socket.emit("chat:message", value, ack)).then(
+      () => {
+        setInputText("");
+      },
+      (err: unknown) => {
+        setError(errMsg(err));
+      },
+    );
   };
 
   return (
@@ -33,14 +35,14 @@ export default function Chat() {
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex flex-col ${msg.sender === "Tú" ? "items-end" : "items-start"}`}
+            className={`flex flex-col ${msg.senderId === socket.id ? "items-end" : "items-start"}`}
           >
             <span className="text-[10px] text-gray-400 mb-1 px-1">
               {msg.sender}
             </span>
             <div
               className={`max-w-[80%] p-3.5 rounded-2xl text-sm ${
-                msg.sender === "Tú"
+                msg.senderId === socket.id
                   ? "bg-red-600 text-white rounded-br-none"
                   : "bg-gray-100 text-gray-800 rounded-bl-none"
               }`}
@@ -51,12 +53,14 @@ export default function Chat() {
         ))}
       </div>
 
+      {error && <p className="text-sm text-red-600">{error}</p>}
       <form
         onSubmit={handleSendMessage}
         className="flex min-w-0 w-full gap-2 pt-2 border-t border-gray-100 dark:border-slate-700"
       >
         <input
           type="text"
+          maxLength={500}
           value={inputText}
           onChange={(e) => {
             setInputText(e.target.value);

@@ -1,44 +1,112 @@
-// Everything the UI needs from the realtime layer. The WebSocket client built
-// by your teammate replaces the body of these three functions; their
-// signatures (and therefore every page) stay the same.
-//
-// Until then rooms only exist inside this browser tab, so creating a room and
-// opening its page works, but a second person cannot join it.
-
-export interface RoomSettings {
-  focusSeconds: number;
-  breakSeconds: number;
+import { socket, connectSocket } from "./socket";
+import type { Ack, RoomHandle, RoomSettings, RoomState } from "./roomTypes";
+export type { RoomHandle, RoomSettings } from "./roomTypes";
+type Snapshot = RoomState & { receivedAt: number };
+let current: Snapshot | null = null;
+let roomError = "";
+export const getRoomError = () => roomError;
+let desiredCode: string | null = null;
+const listeners = new Set<() => void>();
+export const subscribeRoom = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+export const getRoomSnapshot = () => current;
+function publish(state: RoomState | null) {
+  if (state) roomError = "";
+  current = state ? { ...state, receivedAt: Date.now() } : null;
+  for (const listener of listeners) listener();
 }
-
-export interface RoomHandle {
-  code: string;
-  settings: RoomSettings;
+export async function request(
+  send: (ack: Ack) => void,
+): Promise<RoomState | null> {
+  await connectSocket();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(
+        new Error("Room server did not respond; reconnect before retrying"),
+      );
+    }, 10000);
+    send((reply) => {
+      clearTimeout(timer);
+      if (reply.ok) resolve(reply.value);
+      else reject(new Error(reply.error));
+    });
+  });
 }
-
-const alphabet =
-  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-const rooms = new Map<string, RoomHandle>();
-
-/** Creates a room and returns its shareable code. */
-export function createRoom(settings: RoomSettings): Promise<RoomHandle> {
-  const code = Array.from(
-    crypto.getRandomValues(new Uint8Array(8)),
-    (byte) => alphabet[byte % alphabet.length],
-  ).join("");
-  const room = { code, settings };
-  rooms.set(code, room);
-  return Promise.resolve(room);
+function accept(state: RoomState | null): RoomState {
+  if (!state) throw new Error("Missing room state");
+  desiredCode = state.code;
+  publish(state);
+  return state;
 }
-
-/** Joins an existing room by code (also used to join a friend's room). */
-export function joinRoom(code: string): Promise<RoomHandle> {
-  const room = rooms.get(code);
-  return room
-    ? Promise.resolve(room)
-    : Promise.reject(new Error("Room not found"));
+export async function createRoom(settings: RoomSettings): Promise<RoomHandle> {
+  return accept(
+    await request((ack) => socket.emit("room:create", settings, ack)),
+  );
 }
+export async function joinRoom(code: string): Promise<RoomHandle> {
+  return accept(
+    await request((ack) =>
+      socket.emit("room:join", code.trim().toUpperCase(), ack),
+    ),
+  );
+}
+export async function leaveRoom(): Promise<void> {
+  desiredCode = null;
+  await request((ack) => socket.emit("room:leave", ack));
+  publish(null);
+}
+export async function startRoom(): Promise<void> {
+  accept(await request((ack) => socket.emit("room:start", ack)));
+}
+socket.on("room:closed", ({ code }) => {
+  if (code !== desiredCode) return;
+  desiredCode = null;
+  roomError = "";
+  publish(null);
+});
+socket.on("chat:message", (message) => {
+  if (!current) return;
+  // Preserve receivedAt/serverNow: chat must not change the timer's clock offset.
+  current = {
+    ...current,
+    messages: [
+      ...current.messages.filter((item) => item.id !== message.id),
+      message,
+    ].slice(-100),
+  };
+  for (const listener of listeners) listener();
+});
+socket.on("timer:state", (state) => {
+  if (state.code === desiredCode) publish(state);
+});
+socket.on("connect", () => {
+  if (desiredCode)
+    void joinRoom(desiredCode).catch((error: unknown) => {
+      roomError =
+        error instanceof Error ? error.message : "Could not rejoin room";
+      publish(null);
+    });
+});
+socket.on("disconnect", () => {
+  publish(null);
+});
 
-/** Leaves the room. The realtime layer saves the study time on its side. */
-export function leaveRoom(code: string): void {
-  rooms.delete(code);
+// Delay cleanup by one task so React StrictMode's trial unmount can cancel it.
+let routeLeaveTimer: ReturnType<typeof setTimeout> | null = null;
+export function retainRoomRoute() {
+  if (routeLeaveTimer !== null) clearTimeout(routeLeaveTimer);
+  routeLeaveTimer = null;
+}
+export function releaseRoomRoute() {
+  routeLeaveTimer = setTimeout(() => {
+    routeLeaveTimer = null;
+    if (desiredCode)
+      void leaveRoom().catch(() => {
+        socket.disconnect();
+      });
+  }, 0);
 }

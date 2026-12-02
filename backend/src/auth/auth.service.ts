@@ -88,26 +88,48 @@ export async function login(ctx: Context, address: string, value: string) {
   return { token: bearer, expiresAt, user: profile };
 }
 
-export async function createGuest(ctx: Context, displayName: string) {
+async function assertGuestNameAvailable(
+  db: Pick<Context["db"], "user" | "guestSession">,
+  displayName: string,
+  now: Date,
+) {
   // A guest must not pose as a registered user in chat or member lists.
   if (
-    await ctx.db.user.findUnique({
-      where: { username: displayName.toLowerCase() },
+    await db.user.findFirst({
+      where: { username: { equals: displayName, mode: "insensitive" } },
     })
   )
     throw new ApiError(409, "That name belongs to a registered user");
-  if (/^[a-z0-9_-]{3,32}$/i.test(displayName))
-    await assertNotFortyTwoLogin(ctx, displayName.toLowerCase());
+  if (
+    await db.guestSession.findFirst({
+      where: {
+        displayName: { equals: displayName, mode: "insensitive" },
+        expiresAt: { gt: now },
+      },
+    })
+  )
+    throw new ApiError(409, "That name is already being used by another guest");
+}
+
+export async function createGuest(ctx: Context, displayName: string) {
+  const name = displayName.trim();
+  await assertGuestNameAvailable(ctx.db, name, ctx.now());
+  if (/^[a-z0-9_-]{1,32}$/i.test(name))
+    await assertNotFortyTwoLogin(ctx, name.toLowerCase());
   const bearer = token();
-  const now = ctx.now();
-  const expiresAt = new Date(now.getTime() + DAY_IN_MS);
-  const guest = await ctx.db.guestSession.create({
-    data: {
-      displayName,
-      tokenHash: tokenHash(bearer),
-      expiresAt,
-    },
-    select: { id: true, displayName: true, expiresAt: true },
+  // Serializable predicate reads make concurrent claims conflict and retry;
+  // the losing request then observes the active guest and returns 409.
+  const guest = await transaction(ctx, async (tx) => {
+    const now = ctx.now();
+    await assertGuestNameAvailable(tx, name, now);
+    return tx.guestSession.create({
+      data: {
+        displayName: name,
+        tokenHash: tokenHash(bearer),
+        expiresAt: new Date(now.getTime() + DAY_IN_MS),
+      },
+      select: { id: true, displayName: true, expiresAt: true },
+    });
   });
   return { token: bearer, guest };
 }

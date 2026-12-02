@@ -6,17 +6,23 @@ const MAX_ENTRIES = 5000;
 
 export async function isFortyTwoLogin(ctx: Context, login: string) {
   const lookup = ctx.oauth.get("42")?.loginExists;
-  if (!lookup) return false;
-  const hit = known.get(login);
+  const unavailable = () =>
+    new ApiError(
+      503,
+      "Username verification is unavailable; please try again later",
+    );
+  if (!lookup) throw unavailable();
+  const name = login.trim().toLowerCase();
+  const hit = known.get(name);
   if (hit && hit.until > Date.now()) return hit.reserved;
   try {
-    const reserved = await lookup(login);
+    const reserved = await lookup(name);
     if (known.size >= MAX_ENTRIES) known.clear();
-    known.set(login, { reserved, until: Date.now() + TTL_MS });
+    known.set(name, { reserved, until: Date.now() + TTL_MS });
     return reserved;
   } catch (error) {
     console.error("42 login lookup failed", error);
-    return false;
+    throw unavailable();
   }
 }
 

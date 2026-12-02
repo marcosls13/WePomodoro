@@ -1,6 +1,8 @@
-COMPOSE_FILE = ./docker-compose.yml
-COMPOSE      = docker compose -p $(PROJECT) -f $(COMPOSE_FILE)
-PROJECT      = wepomodoro
+PROJECT      ?= wepomodoro
+COMPOSE_FILE ?= ./docker-compose.yml
+COMPOSE      := docker compose -p $(PROJECT) -f $(COMPOSE_FILE)
+
+.DEFAULT_GOAL := all
 
 all: build up
 
@@ -12,7 +14,7 @@ build: .env
 	$(COMPOSE) build
 
 up: .env
-	$(COMPOSE) up -d
+	$(COMPOSE) up -d --renew-anon-volumes
 
 down:
 	$(COMPOSE) down
@@ -56,9 +58,9 @@ psql: .env
 ci: ci-backend ci-frontend
 
 ci-backend:
-	cd backend && npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run build
+	cd backend && npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run build && npm test
 
 ci-frontend:
-	cd frontend && npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run build
+	cd frontend && npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run build && npm test
 
 .PHONY: all build up down clean fclean re db-dump db-load psql studio ci ci-backend ci-frontend

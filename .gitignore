@@ -1,4 +1,5 @@
 CLAUDE.md
+AGENTS.md
 PROMPT.md
 .env
 node_modules/
@@ -10,3 +11,4 @@ src/generated
 skills-lock.json
 # Database dump from `make db-dump`: holds real accounts, share it by hand
 /db/
+guide.md

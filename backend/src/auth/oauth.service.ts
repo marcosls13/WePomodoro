@@ -65,8 +65,8 @@ async function resolveUser(
   found: OAuthProviderConfig,
   profile: OAuthProfile,
   mail: string,
-  attempt: number,
-) {
+  proposedUsername: string | null,
+): Promise<{ userId: number } | { pending: true } | { needsUsername: true }> {
   const account = {
     provider: found.dbValue,
     providerUserId: profile.providerUserId,
@@ -95,10 +95,11 @@ async function resolveUser(
   }
   // The provider doesn't vouch for the email: no user yet, the emailed code decides.
   if (!profile.emailVerified) return { pending: true as const };
+  if (proposedUsername === null) return { needsUsername: true };
   const created = await tx.user.create({
     data: {
       email: mail,
-      username: candidate(profile.login, attempt),
+      username: proposedUsername,
       emailVerifiedAt: ctx.now(),
       oAuthAccounts: { create: account },
     },
@@ -122,22 +123,21 @@ export async function oauthCallback(
     throw new OAuthError("denied");
   const profile = await found.profile(code);
   const mail = cleanEmail(profile.email);
-  const skipPlain =
-    found.id !== "42" &&
-    (await isFortyTwoLogin(ctx, candidate(profile.login, 0)));
-  const result = await (async () => {
-    for (let attempt = 0; ; attempt++) {
+  // Existing users and verified-email links do not claim a new name, so a
+  // 42 lookup outage must not prevent them from signing in.
+  let result = await transaction(ctx, (tx) =>
+    resolveUser(ctx, tx, found, profile, mail, null),
+  );
+  if ("needsUsername" in result) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const proposed = candidate(profile.login, attempt);
+      if (found.id !== "42" && (await isFortyTwoLogin(ctx, proposed))) continue;
       try {
-        return await transaction(ctx, (tx) =>
-          resolveUser(
-            ctx,
-            tx,
-            found,
-            profile,
-            mail,
-            attempt + (skipPlain ? 1 : 0),
-          ),
+        // Recheck identity/email inside the transaction after the external lookup.
+        result = await transaction(ctx, (tx) =>
+          resolveUser(ctx, tx, found, profile, mail, proposed),
         );
+        break;
       } catch (error) {
         if (
           attempt < 4 &&
@@ -148,7 +148,12 @@ export async function oauthCallback(
         throw error;
       }
     }
-  })();
+    if ("needsUsername" in result)
+      throw new ApiError(
+        409,
+        "Could not allocate an available username; try again",
+      );
+  }
   if ("pending" in result) {
     // Google and GitHub logins that are real 42 logins get their suffix when
     // the code is entered (completePending).

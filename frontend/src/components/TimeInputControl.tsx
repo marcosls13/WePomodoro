@@ -2,17 +2,19 @@ export default function TimeInputControl({
   label,
   value,
   onChange,
+  max,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
+  max?: number;
 }) {
   const handleDecrement = () => {
     if (value > 1) onChange(value - 1);
   };
 
   const handleIncrement = () => {
-    onChange(value + 1);
+    if (max === undefined || value < max) onChange(value + 1);
   };
 
   return (
@@ -29,9 +31,19 @@ export default function TimeInputControl({
 
         <input
           type="number"
+          min={1}
+          max={max}
+          step={1}
           value={value}
           onChange={(e) => {
-            onChange(Number(e.target.value));
+            const next = Number(e.target.value);
+            if (Number.isFinite(next))
+              onChange(
+                Math.max(
+                  1,
+                  Math.min(max ?? Number.MAX_SAFE_INTEGER, Math.trunc(next)),
+                ),
+              );
           }}
           className="w-16 text-center bg-transparent focus:outline-none text-sm font-medium text-gray-800 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
         />
@@ -39,7 +51,8 @@ export default function TimeInputControl({
         <button
           type="button"
           onClick={handleIncrement}
-          className="px-4 py-2 text-gray-500 hover:bg-gray-200 transition-colors font-bold cursor-pointer"
+          disabled={max !== undefined && value >= max}
+          className="px-4 py-2 text-gray-500 hover:bg-gray-200 transition-colors font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           +
         </button>

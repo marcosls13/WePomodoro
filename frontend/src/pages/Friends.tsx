@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { socket } from "../socket";
 import { api, post, errMsg } from "../api";
 
 interface Presence {
@@ -45,7 +46,21 @@ export default function Friends() {
     };
   }, [reload]);
 
-  // Refreshes presence every 10 s; the WebSocket layer can push it later.
+  // Server notifications trigger the existing authorized HTTP list fetch.
+  useEffect(() => {
+    const refresh = () => {
+      setReload((n) => n + 1);
+    };
+    socket.on("friends:refresh", refresh);
+    socket.on("connect", refresh);
+    return () => {
+      socket.off("friends:refresh", refresh);
+      socket.off("connect", refresh);
+    };
+  }, []);
+
+  // Keep the existing 10-second refresh as fallback for friendship-list changes
+  // and missed notifications; online/room changes also refresh immediately.
   useEffect(() => {
     const timer = setInterval(() => {
       setReload((n) => n + 1);

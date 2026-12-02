@@ -111,9 +111,11 @@ Input rules:
 - Passwords: 8–128 characters; never trimmed. `currentPassword` and the password
   sent to `DELETE /api/users/me` are only checked for being a string of at most
   128 characters, so accounts with older, shorter passwords can still verify.
-- Guest names: 1–32 characters after trimming. A name equal to a registered
-  username (case-insensitive) or a real 42 login (see "Reserved 42 logins") is
-  refused with 409, so a guest can't pose as that user.
+- Guest names: 1–32 characters after trimming. Names already used by a registered
+  user or an unexpired guest are refused with 409, case-insensitively. Expired
+  guests do not reserve names. The check and guest creation run in a serializable
+  transaction so simultaneous claims cannot both succeed. A real 42 login is also
+  refused with 409 (see "Reserved 42 logins").
 
 ---
 
@@ -242,9 +244,18 @@ Reserved 42 logins: when 42 is configured, a username that is a real 42 login
 `409 That name belongs to a 42 account; sign in with 42 instead` at password
 signup, username change and guest creation. Google and GitHub sign-ins whose
 login is a real 42 login get a random suffix. A 42 sign-in is never blocked.
-Answers are cached 10 minutes (5000 names, per process). If 42 can't be reached
-the check is skipped (fail open) and the error is logged. Admin-created users
-aren't checked.
+Answers are cached 10 minutes (5000 names, per process). Uncached lookups fail
+closed: if 42 cannot be reached, returns an error, or is not configured, the
+name-claiming operation returns `503 Username verification is unavailable; please
+try again later`. Failures are not cached. Configure FORTY_TWO_CLIENT_ID and
+FORTY_TWO_CLIENT_SECRET for these name checks. Guest names consisting of 1–32
+ASCII letters, digits, underscores or hyphens are checked; other free-form guest
+display names cannot be 42 logins and do not require this lookup. Existing password
+and linked OAuth logins do not claim new names and remain usable during a lookup
+outage. Pending password signups recheck the reservation when completed; non-42
+OAuth account creation checks the actual candidate before creating a user. A 42
+OAuth identity can still claim its own login after its normal email verification.
+Admin-created users retain the existing provisioning exception.
 
 OAuth login does not ask for the email two-factor code: the provider is the
 second factor. A user with a password and two-factor who also linked a provider
@@ -799,38 +810,29 @@ WebSocket layer).
 
 ## 9. Testing
 
+The removed Node API/database suites and their test:types/test:api/test:db scripts
+are no longer available. The current test command runs Vitest source tests:
+
 ```bash
 cd backend
-npm run test:db:up      # disposable PostgreSQL 17 on 127.0.0.1:55432
-npm test                # API + database suites, sequentially
-npm run test:types
 npm run lint
 npm run format:check
-npm run test:db:down
+npm run build
+npm test
 ```
 
-`npm run test:api` and `npm run test:db` run the suites separately. The test
-database is `wepomodoro_test` on ephemeral storage. The runner never falls back
-to `DATABASE_URL`; an optional `TEST_DATABASE_URL` must point to localhost and
-that exact database name, without query options. Committed migrations are
-applied before fixtures run. Database cases roll back after each test; API tests
-serve Express on an ephemeral loopback port, use a controlled clock (no sleeping)
-and clean their own fixtures.
+The room and RPS test files still need their teammate-owned updates for the new
+signatures; see guide.md for the handoff. Their existing type errors currently
+block the full backend build. Runtime-source lint and formatting are checked
+separately while that work is pending.
 
-Coverage includes email-code two-factor (turning it on and off, sign-in
-codes, resend, attempt limits and expiry), OAuth sign-in against fake providers
-(state cookie and mismatch, first sign-in, replay and expiry of the one-time
-code, unverified provider emails, linking, pending signups, username clashes, no
-password login for OAuth-only accounts), reserved 42 logins (signup, guest,
-rename, fail open, cache, Google suffix), pending signups replaced by the email's
-owner, guests (created, deleted on logout and by the expiry sweep), friends and
-their presence from the realtime hook, study time added with
-`addFocusedSeconds` (and never written for a deleted account), `recordMatch`,
-the admin lists and deletes of guests and accounts with the eject hook (plain
-users and guests get 403), the `USER`/`ADMIN` role enum, the absence of any room
-table, unique constraints, deletion cascades, legacy-user migration preservation and
-secret-field exclusion. CI runs the full suite against its own PostgreSQL
-service.
+The username changes were checked with temporary diagnostic fixtures against
+local PostgreSQL, including simultaneous case-insensitive guest claims, expiry
+and logout reuse, registered-name protection, simulated 42 lookup outages and
+missing configuration, recovery after a failed lookup, pending signup checks,
+existing OAuth login during an outage and verified 42 OAuth signup. Those
+fixtures were cleaned up. These checks are not a replacement for adding the
+corresponding auth regression cases to the maintained test suite.
 
 ---
 
@@ -848,7 +850,7 @@ service.
 | `src/auth/twofactor.service.ts`             | Emailed codes: sign-in challenge, turning two-factor on/off        |
 | `src/auth/oauth.providers.ts`               | Google, GitHub and 42: token swap and profile fetch                |
 | `src/auth/oauth.service.ts`                 | OAuth state, link or create the user, one-time code exchange       |
-| `src/auth/reserved.service.ts`              | Reserved 42 logins: cached lookup, fail open, 409                  |
+| `src/auth/reserved.service.ts`              | Reserved 42 logins: cached lookup, fail closed, 409/503            |
 | `src/friends/friends.service.ts`            | Friend requests, accept, list (with realtime presence), remove     |
 | `src/friends/social.service.ts`             | `areFriends` helper                                                |
 | `src/stats/stats.service.ts`                | Statistics, `addFocusedSeconds` and `recordMatch` for the realtime |

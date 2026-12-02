@@ -157,6 +157,7 @@ export async function completePending(
     where: { tokenHash: hash },
   });
   if (!peek) throw invalidCode();
+  if (peek.provider === null) await assertNotFortyTwoLogin(ctx, peek.username);
   // Google and GitHub users can't take a name that is a real 42 login.
   const skipPlain =
     peek.provider !== null &&

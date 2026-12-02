@@ -1,3 +1,8 @@
+import { createServer } from "node:http";
+import { Server } from "socket.io";
+import type { Context } from "./api/common.js";
+import { registerSocketHandlers } from "./sockets/registerSocketHandlers.js";
+import type { TypedServer } from "./sockets/types.js";
 import { cleanupExpiredSessions } from "./api/lifecycle.js";
 import { createApp } from "./app.js";
 import { providersFromEnv } from "./auth/oauth.providers.js";
@@ -34,7 +39,7 @@ function createMailer(): Mailer {
 }
 
 new URL(process.env.FRONTEND_URL ?? "http://localhost:5173");
-const ctx = {
+const ctx: Context = {
   db: prisma,
   now: () => new Date(),
   mailer: createMailer(),
@@ -51,7 +56,17 @@ const app = createApp(ctx, {
   },
 });
 
-const server = app.listen(port, () => {
+const server = createServer(app);
+const io: TypedServer = new Server(server, {
+  cors: {
+    origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173")
+      .split(",")
+      .map((origin) => origin.trim()),
+  },
+  maxHttpBufferSize: 16384,
+});
+const stopRealtime = registerSocketHandlers(io, ctx);
+server.listen(port, () => {
   console.log(`WePomodoro API listening on port ${port}`);
 });
 
@@ -79,11 +94,7 @@ async function shutdown() {
     process.exit(1);
   }, 10000);
   forced.unref();
-  const closed = new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
+  const closed = stopRealtime();
   // Idle keep-alive connections would otherwise hold server.close() open.
   server.closeIdleConnections();
   await closed;

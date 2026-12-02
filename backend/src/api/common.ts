@@ -119,17 +119,24 @@ export async function transaction<T>(
         timeout: 15000,
       });
     } catch (error) {
-      if (
-        attempt < 3 &&
+      // adapter-pg may expose a PostgreSQL serialization/deadlock conflict
+      // directly rather than wrapping it in Prisma's P2034 error.
+      const adapterConflict =
+        error instanceof Error &&
+        error.name === "DriverAdapterError" &&
+        typeof error.cause === "object" &&
+        error.cause !== null &&
+        "kind" in error.cause &&
+        error.cause.kind === "TransactionWriteConflict";
+      const prismaConflict =
         typeof error === "object" &&
         error !== null &&
         "code" in error &&
         (error.code === "P2034" ||
           (error.code === "P2010" &&
             error instanceof Error &&
-            error.message.includes("40001")))
-      )
-        continue;
+            error.message.includes("40001")));
+      if (attempt < 3 && (adapterConflict || prismaConflict)) continue;
       throw error;
     }
   }

@@ -1,0 +1,27 @@
+export interface TimerSettings {
+  focusSeconds: number;
+  breakSeconds: number;
+}
+export function timerAt(
+  startedAt: number | null,
+  settings: TimerSettings,
+  serverNow: number,
+) {
+  if (startedAt === null)
+    return { phase: "waiting" as const, remaining: settings.focusSeconds };
+  const elapsed = Math.max(0, (serverNow - startedAt) / 1000);
+  const position = elapsed % (settings.focusSeconds + settings.breakSeconds);
+  const focus = position < settings.focusSeconds;
+  return {
+    phase: focus ? ("focus" as const) : ("break" as const),
+    remaining: Math.ceil(
+      focus
+        ? settings.focusSeconds - position
+        : settings.focusSeconds + settings.breakSeconds - position,
+    ),
+  };
+}
+export function formatTime(seconds: number): string {
+  const value = Math.max(0, Math.ceil(seconds));
+  return `${String(Math.floor(value / 3600)).padStart(2, "0")}h : ${String(Math.floor(value / 60) % 60).padStart(2, "0")}m : ${String(value % 60).padStart(2, "0")}s`;
+}

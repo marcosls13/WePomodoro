@@ -1,10 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { FormHeader } from "./FormHeader";
 import FormWrapper from "./FormWrapper";
 import { SubmitButton } from "./SubmitButton";
 import TimeInputControl from "./TimeInputControl";
-import { createRoom, joinRoom, type RoomHandle } from "../roomClient";
+import {
+  createRoom,
+  joinRoom,
+  startRoom,
+  retainRoomRoute,
+  releaseRoomRoute,
+  type RoomHandle,
+} from "../roomClient";
 import { errMsg } from "../api";
 
 type PanelMode = "idle" | "create" | "join";
@@ -18,6 +25,16 @@ export default function CreatePanel() {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+
+  // Keep the reservation through StrictMode and the transition to RoomPage,
+  // but release it when navigating away from the code card to another page.
+  useEffect(() => {
+    if (!created) return;
+    retainRoomRoute();
+    return () => {
+      releaseRoomRoute();
+    };
+  }, [created]);
 
   const cancel = () => {
     setMode("idle");
@@ -41,11 +58,22 @@ export default function CreatePanel() {
           }),
         );
       } else {
-        const trimmed = code.trim();
+        const trimmed = code.trim().toUpperCase();
         if (!trimmed) return;
         const room = await joinRoom(trimmed);
         void navigate(`/room/${room.code}`);
       }
+    } catch (err) {
+      setError(errMsg(err));
+    }
+  };
+
+  const handleStart = async () => {
+    if (!created) return;
+    setError("");
+    try {
+      await startRoom();
+      void navigate(`/room/${created.code}`);
     } catch (err) {
       setError(errMsg(err));
     }
@@ -72,12 +100,11 @@ export default function CreatePanel() {
             <SubmitButton onClick={() => void copy()}>
               {copied ? "Copied" : "Copy code"}
             </SubmitButton>
-            <SubmitButton
-              onClick={() => void navigate(`/room/${created.code}`)}
-            >
+            <SubmitButton onClick={() => void handleStart()}>
               Start studying
             </SubmitButton>
           </div>
+          {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
         </FormWrapper>
       </div>
     );
@@ -100,11 +127,13 @@ export default function CreatePanel() {
             >
               <TimeInputControl
                 label="Study (min)"
+                max={60}
                 value={focusMinutes}
                 onChange={setFocusMinutes}
               />
               <TimeInputControl
                 label="Break (min)"
+                max={60}
                 value={breakMinutes}
                 onChange={setBreakMinutes}
               />
@@ -128,12 +157,15 @@ export default function CreatePanel() {
             >
               <input
                 type="text"
+                maxLength={6}
+                autoCapitalize="characters"
+                spellCheck={false}
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value);
+                  setCode(e.target.value.toUpperCase());
                 }}
                 placeholder="Room code"
-                className="px-4 py-3 border-2 border-black rounded-full font-mono focus:outline-none focus:border-red-600 uppercase placeholder:font-custom w-full dark:text-white"
+                className="px-4 py-3 border-2 border-black rounded-full font-mono focus:outline-none focus:border-red-600 placeholder:font-custom w-full dark:text-white"
               />
             </div>
             <SubmitButton onClick={() => void handleAction("join")}>

@@ -7,7 +7,9 @@ USER node
 WORKDIR /app
 
 COPY --chown=node:node package*.json ./
-RUN npm ci
+USER root
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+USER node
 
 COPY --chown=node:node . .
 

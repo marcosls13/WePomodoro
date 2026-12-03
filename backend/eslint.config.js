@@ -1,13 +1,20 @@
 // @ts-check
 
 import js from "@eslint/js";
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 import eslintConfigPrettier from "eslint-config-prettier/flat";
 
 export default defineConfig([
+  globalIgnores([
+    "eslint.config.js",
+    "prisma7.config.ts",
+    "studio-proxy.cjs",
+    "dist/**",
+    "node_modules/**",
+    "src/generated/**",
+  ]),
   {
-    ignores: ["eslint.config.js", "dist/**", "node_modules/**"],
     files: ["**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}"],
     extends: [
       js.configs.recommended,

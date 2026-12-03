@@ -1,45 +1,27 @@
-import {
-  CYCLE_SEC,
-  type Mode,
-  calculateRemainingTime,
-  formatTime,
-  getMode,
-} from "../lib/timer";
+import { formatTime } from "../lib/timer";
 
-const MODE_BG: Record<Mode, string> = {
-  waiting: "bg-yellow-500",
-  focus: "bg-red-500",
-  break: "bg-green-500",
-};
-
-export default function Timer({
-  elapsed,
-  running,
-  code,
-  onBegin,
-}: {
-  elapsed: number;
-  running: boolean;
-  code: string;
-  onBegin: () => void;
-}) {
-  const position = elapsed % CYCLE_SEC;
-  const mode = getMode(running, position);
-
+// Each digit sits in a cell as wide as a "0", so the text never shifts when a
+// narrower digit (like 1) replaces a wider one. formatTime is always "MM:SS".
+function Digit({ children }: { children: string | undefined }) {
   return (
-    <div
-      className={`flex flex-col items-center justify-center text-2xl gap-16 transition-colors duration-500 ${MODE_BG[mode]} flex-1 rounded-2xl`}
+    <span aria-hidden="true" className="inline-block w-[1ch] text-center">
+      {children}
+    </span>
+  );
+}
+
+export default function Timer({ remaining }: { remaining: number }) {
+  const text = formatTime(remaining);
+  return (
+    <p
+      aria-label={text}
+      className="tabular-nums dark:text-white dark:bg-slate-900"
     >
-      <h1 className="text-6xl md:text-8xl">
-        {formatTime(calculateRemainingTime(position))}
-      </h1>
-      <p>Room code: {code}</p>
-      <button
-        className={`${running ? "opacity-0 pointer-events-none" : ""} transition-opacity duration-500 rounded-lg border px-4 py-2 bg-gray-200 hover:bg-gray-300`}
-        onClick={onBegin}
-      >
-        Begin
-      </button>
-    </div>
+      <Digit>{text[0]}</Digit>
+      <Digit>{text[1]}</Digit>
+      <span aria-hidden="true">:</span>
+      <Digit>{text[3]}</Digit>
+      <Digit>{text[4]}</Digit>
+    </p>
   );
 }

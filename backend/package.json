@@ -16,6 +16,10 @@
     "predev": "npm run db:generate",
     "prebuild": "npm run db:generate",
     "test": "vitest run src",
+    "test:db:up": "docker compose -f compose.test.yml up -d --wait",
+    "test:db:down": "docker compose -f compose.test.yml down",
+    "pretest:db": "npm run db:generate",
+    "test:db": "vitest run test/",
     "pretest": "npm run db:generate",
     "start": "node dist/index.js",
     "users:role": "tsx src/users/role.ts"

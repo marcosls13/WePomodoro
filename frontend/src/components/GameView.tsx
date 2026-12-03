@@ -1,7 +1,14 @@
 import { motion } from "motion/react";
+import type { GameLobbyApi } from "../hooks/useGameLobby";
 import RockPaperScissors from "./RockPaperScissors";
 
-export default function GameView({ gameType }: { gameType: string }) {
+export default function GameView({
+  gameType,
+  lobby,
+}: {
+  gameType: string;
+  lobby: GameLobbyApi;
+}) {
   const gameTitles: Record<string, string> = {
     rps: "✊ Rock Paper Scissors",
     cookie: "🍪 Cookie Clicker",
@@ -21,7 +28,7 @@ export default function GameView({ gameType }: { gameType: string }) {
         {gameTitles[gameType]}
       </h4>
       {gameType === "rps" ? (
-        <RockPaperScissors />
+        <RockPaperScissors lobby={lobby} />
       ) : (
         <p className="text-xs text-gray-500 max-w-sm mb-6">
           Espacio reservado para integrar el componente desarrollado por tu

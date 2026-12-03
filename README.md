@@ -94,8 +94,16 @@ limit total accumulated study time across cycles.
 Each room keeps its latest 100 chat messages in memory and sends them on join
 or reload, including messages received while the chat panel is hidden. Room
 deletion or a backend restart discards the history; it is not stored in PostgreSQL.
-Rock paper scissors is available during breaks;
-names and match results are determined by the server.
+Minigames are available during breaks. Choosing a game shows the players in the
+room; challenging one sends them an invitation (it expires after 30 seconds)
+that they accept or decline, and the inviter is told if it was declined. While
+invited, inviting or playing, a player cannot send or receive other
+invitations until the match ends: by leaving it, by the other player leaving
+the room, or when the break ends. Rock paper scissors rounds continue until a
+player leaves; names and results are determined by the server. Reloading the
+page during a match keeps it (with its score and the current round) for the same
+15 seconds a room is kept; the player's other half sees "not connected" meanwhile,
+and the match ends only if they do not return.
 At the end of every decisive game, the server commits +1 win for the registered
 winner and +1 loss for the registered loser in one database transaction before
 broadcasting the result. Draws and guests do not gain saved statistics. These
@@ -106,8 +114,9 @@ time. Opening Profile/Friends in another tab does not interrupt studying. All
 room tabs share the timer. Joining/creating another room is rejected until all
 of that identity’s room tabs leave. Leave applies to the current tab; membership
 and focus credit continue while another room tab remains. The final room tab
-credits the identity’s non-overlapping focus time once. RPS pairs different
-identities and broadcasts each result to all their connected room tabs.
+credits the identity’s non-overlapping focus time once. A match is between
+two different identities and each state or result is sent to all their
+connected room tabs.
 Explicit Leave deletes an empty room immediately; disconnect allows 15 seconds
 for reload/reconnect. Guests are deleted 15 seconds after their final socket
 disconnect; leaving a room keeps them signed in.

@@ -3,11 +3,12 @@ export const CHOICES = ["rock", "paper", "scissors"] as const;
 export type Choice = (typeof CHOICES)[number];
 export type Outcome = "win" | "lose" | "draw";
 
-export interface RpsResult {
-  yours: Choice;
-  theirs: Choice;
-  opponentName: string;
-  outcome: Outcome;
+// What the server shows one player of a match (see backend games/rps.rules.ts).
+export interface RpsView {
+  round: number;
+  picked: boolean;
+  opponentPicked: boolean;
+  last: { yours: Choice; theirs: Choice; outcome: Outcome } | null;
 }
 
 export interface Score {

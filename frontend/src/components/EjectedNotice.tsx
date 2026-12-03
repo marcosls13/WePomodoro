@@ -1,12 +1,11 @@
-import { useNavigate } from "react-router";
 import { useNoticeStore } from "../store/noticeStore";
 
 // Shown when an administrator removed the account or guest, or the session
-// ended. api.ts has already forgotten the identity; the button goes to the start.
+// ended. api.ts has already forgotten the identity, which sends the user to the
+// start page, so the button only dismisses the notice.
 export default function EjectedNotice() {
   const ejected = useNoticeStore((s) => s.ejected);
   const clear = useNoticeStore((s) => s.clear);
-  const navigate = useNavigate();
 
   if (!ejected) return null;
 
@@ -17,21 +16,22 @@ export default function EjectedNotice() {
     >
       <div>
         <p className="font-bold text-gray-900 dark:text-white">
-          You have been ejected
+          {ejected === "user"
+            ? "Your account was deleted"
+            : "Your guest session was removed"}
         </p>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-          An administrator removed your account or guest, or your session ended.
+          {ejected === "user"
+            ? "An administrator deleted your account."
+            : "An administrator removed your guest session."}
         </p>
       </div>
       <button
         type="button"
-        onClick={() => {
-          clear();
-          void navigate("/");
-        }}
+        onClick={clear}
         className="self-end rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700 cursor-pointer"
       >
-        Back to the start
+        Close
       </button>
     </div>
   );

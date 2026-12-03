@@ -7,8 +7,9 @@ const deadToken = /session expired or invalid|valid bearer token/i;
 
 /** Forget the identity and show the "ejected" notice. Also for the realtime layer. */
 export function eject() {
+  const kind = useAuthStore.getState().user ? "user" : "guest";
   useAuthStore.getState().logout();
-  useNoticeStore.getState().showEjected();
+  useNoticeStore.getState().showEjected(kind);
 }
 
 export async function api<T = unknown>(

@@ -1,17 +1,17 @@
 import { create } from "zustand";
 
 interface NoticeState {
-  ejected: boolean;
-  showEjected: () => void;
+  ejected: "guest" | "user" | null;
+  showEjected: (kind: "guest" | "user") => void;
   clear: () => void;
 }
 
 export const useNoticeStore = create<NoticeState>((set) => ({
-  ejected: false,
-  showEjected: () => {
-    set({ ejected: true });
+  ejected: null,
+  showEjected: (kind) => {
+    set({ ejected: kind });
   },
   clear: () => {
-    set({ ejected: false });
+    set({ ejected: null });
   },
 }));

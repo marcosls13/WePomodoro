@@ -93,9 +93,12 @@ Authorization: Bearer <token>
   email; they need an explicit provisioning/recovery flow. New signups require a
   password.
 - Accounts created through OAuth also have a null `passwordHash`: they can't
-  password-login, and `PATCH /users/me` and the two-factor toggle (which ask for
-  the current password) don't work for them until they add a password with the
-  forgot-password flow.
+  password-login, and `PATCH /users/me` (email or password) and the two-factor
+  toggle (which ask for the current password) don't work for them until they add
+  a password with the forgot-password flow. `GET /users/me` reports this as
+  `hasPassword: false`, and the profile page then hides the Change Password and
+  Two-Factor panels. `DELETE /users/me` skips the password check for them, so any
+  live session of an OAuth-only account can delete it.
 - Registered logout revokes the current token. Guest logout **deletes** the guest
   (a guest keeps nothing: no stats, no friends). A guest whose tab closed without
   a clean logout is deleted by the realtime layer when its socket disconnects, or
@@ -109,8 +112,9 @@ Input rules:
   42 login is refused at password signup and username change when 42 is configured.
 - Emails: valid format, at most 254 characters; trimmed and lowercased.
 - Passwords: 8–128 characters; never trimmed. `currentPassword` and the password
-  sent to `DELETE /api/users/me` are only checked for being a string of at most
-  128 characters, so accounts with older, shorter passwords can still verify.
+  sent to `DELETE /api/users/me` (not needed when the account has no password) are
+  only checked for being a string of at most 128 characters, so accounts with
+  older, shorter passwords can still verify.
 - Guest names: 1–32 characters after trimming. Names already used by a registered
   user or an unexpired guest are refused with 409, case-insensitively. Expired
   guests do not reserve names. The check and guest creation run in a serializable
@@ -323,13 +327,13 @@ would collide with another account).
 | Method | Endpoint              | Access        | Body / query                                    | Response                                     |
 | ------ | --------------------- | ------------- | ----------------------------------------------- | -------------------------------------------- |
 | GET    | `/api/users`          | Authenticated | Optional `skip`, `take`                         | 200 array of `{ id, username }`; no emails   |
-| GET    | `/api/users/me`       | Registered    | None                                            | 200 own profile                              |
-| PATCH  | `/api/users/me`       | Registered    | At least one of `username`, `email`, `password` | 200 updated profile                          |
-| DELETE | `/api/users/me`       | Registered    | `{ "password" }`                                | 204: delete the account and everything of it |
+| GET    | `/api/users/me`       | Registered    | None                                            | 200 own profile, with `hasPassword`          |
+| PATCH  | `/api/users/me`       | Registered    | At least one of `username`, `email`, `password` | 200 updated profile, with `hasPassword`      |
+| DELETE | `/api/users/me`       | Registered    | `{ "password" }`, unless the account has none   | 204: delete the account and everything of it |
 | GET    | `/api/users/me/stats` | Registered    | None                                            | 200 `{ focusedSeconds, wins, losses }`       |
 
-Profiles contain `id`, `username`, `email`, `emailVerifiedAt` and `role`. Password
-hashes, token hashes and other users' emails are never returned. Personal
+Profiles contain `id`, `username`, `email`, `emailVerifiedAt`, `role` and
+`hasPassword` (false for OAuth-only accounts). Password hashes, token hashes and other users' emails are never returned. Personal
 endpoints always derive the user ID from the token, never from the body or query.
 
 Changing email or password requires `currentPassword`; a username-only change
@@ -404,10 +408,11 @@ with a `roomCode` can be joined from the friends page: the frontend sends you to
 ### 3.3 Rooms are not in the API
 
 There are no room, session or timer endpoints. A room is created, joined and
-destroyed over WebSocket and kept in memory only: a 8-character case-sensitive
-code, the study and break durations, the shared timer and the people in it. It
-has **no owner** (everybody has the same rights) and disappears when the last
-person leaves. Guests and registered users can both create and join rooms.
+destroyed over WebSocket and kept in memory only: a six-character code
+(uppercase letters and digits, without I, O, 0 and 1), focus and break durations
+of 60 to 3600 seconds each, the shared timer and the people in it. The creator
+owns it: only they can start the timer. It disappears when its last person
+leaves. Guests and registered users can both create and join rooms.
 
 What the HTTP API provides for rooms is the identity (the same Bearer token
 authenticates the socket) and two server-side functions the realtime layer calls;
@@ -415,9 +420,10 @@ see sections 5 and 6.
 
 ### 3.4 Chat and minigames
 
-There are no chat or minigame endpoints. Chat messages and live game state live
-in memory in the WebSocket server (built by a teammate), so nothing is kept when
-someone leaves or reconnects. See [section 6](#6-rooms-chat-minigames-and-the-websocket-layer).
+There are no chat or minigame endpoints. Chat messages (the latest 100 per room)
+and minigame invitations and matches live in memory in the WebSocket server, so
+nothing is kept after the room is gone. See
+[section 6](#6-rooms-chat-minigames-and-the-websocket-layer).
 
 ### 3.5 Pagination and errors
 
@@ -699,39 +705,83 @@ so a client can never credit itself.
 ## 6. Rooms, chat, minigames and the WebSocket layer
 
 Rooms, chat, minigames and the "online" state are not stored in the database and
-have no HTTP endpoints. A teammate is building the WebSocket server for them.
-This is the contract between it and the API:
+have no HTTP endpoints. They live in the Socket.IO server
+(`src/sockets/registerSocketHandlers.ts`), on one backend instance. Every event
+that changes something takes an acknowledgement callback and is processed one at
+a time, so tabs of the same account cannot race each other.
 
-- **Authentication.** The socket uses the same Bearer token as HTTP: hash it with
-  `tokenHash` (`auth.service.ts`) and look it up in `AuthSession` or
-  `GuestSession`, checking `expiresAt`, like `authenticate()`.
-- **Rooms** are created and destroyed by the socket server only, in memory, with
-  an 8-character case-sensitive code, the study and break durations, no owner,
-  and the shared timer. A joiner syncs to the current phase.
-- **Study time**: call `addFocusedSeconds` on leave or disconnect (section 5).
-- **Guests**: when a guest's socket closes, delete it after a short grace period
-  with `endIdentity(ctx, { userId: null, guestSessionId })`
-  (`src/api/lifecycle.ts`).
-- **Presence and ejection.** Set `ctx.realtime` when the socket server starts:
+- **Authentication.** The socket uses the same Bearer token as HTTP, looked up in
+  `AuthSession` or `GuestSession`. It is checked again on every action and every
+  10 seconds; an expired or deleted identity gets `ejected` and is disconnected.
+- **Identity.** A person is one account or guest, however many tabs they open.
+  One room per identity at a time: joining another room is refused until every
+  tab left the first.
+- **Rooms.** `room:create` (focus and break seconds), `room:join` (code),
+  `room:leave`, `room:start`. Only the creator can start; a later start or join
+  never resets the timer, which is derived from the server's start timestamp
+  (`timer:state` is sent on start). If the creator disconnects before starting,
+  the room closes after 15 seconds unless they return. An empty room is deleted
+  at once on an explicit leave, or after 15 seconds when the last socket merely
+  disconnected (a reload).
+- **Study time.** When an identity's last tab leaves, its non-overlapping focus
+  time is added with `addFocusedSeconds` (section 5). Breaks and waiting do not
+  count; guests keep nothing.
+- **Guests.** A guest is deleted 15 seconds after its last socket closes
+  (`endIdentity`, `src/api/lifecycle.ts`).
+- **Presence and ejection.** The server sets `ctx.realtime`: `presence(userId)`
+  feeds `GET /api/friends`, and `eject({ userId, guestSessionId })` is called by
+  the admin delete endpoints after the row is gone. Friends are told to refresh
+  (`friends:refresh`) when someone connects, disconnects, joins or leaves a room.
+- **Chat.** `chat:message` (at most 500 characters). The latest 100 messages per
+  room are kept in memory and sent on join or reload; they disappear with the
+  room.
 
-  ```ts
-  ctx.realtime = {
-    presence: (userId) => ({ online: boolean, roomCode: string | null }),
-    eject: ({ userId, guestSessionId }) => {
-      /* leave the room, close the socket */
-    },
-  };
-  ```
+### Minigames
 
-  `presence` feeds `GET /api/friends`. `eject` is called by the admin delete
-  endpoints after the database row is gone. Both hooks are optional: without them
-  everybody is offline and nobody can be ejected live.
+Games are available during breaks only; the server enforces it. The layer is
+game-agnostic: `src/games/lobby.ts` handles invitations and matches for any game
+registered in `src/games/index.ts`, and each game only provides its rules.
 
-- **Chat** is per room and in memory only: nobody who leaves or disconnects gets
-  earlier messages back.
-- **Minigames** run on the server, which decides the winner and then calls
-  `recordMatch` (section 5). Only registered players keep a win or loss.
-- **Online/presence** is the socket connection. There is no `Presence` table.
+| Client to server | Meaning                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `game:sync`      | Ask for the players, and any current match or pending invitation     |
+| `game:invite`    | `(game, playerId)`: challenge another player in the room             |
+| `game:respond`   | `(inviteId, accept)`: the invited player accepts or declines         |
+| `game:move`      | `(move)`: a move in the current match, validated by the game's rules |
+| `game:leave`     | Leave the current match (it ends for both players)                   |
+
+| Server to client        | Meaning                                                                 |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `game:players`          | Everyone in the room: opaque `id`, name, status, `you`                  |
+| `game:invited`          | You were invited (every tab of yours gets it)                           |
+| `game:invite-cancelled` | The invitation is gone (answered, expired or its sender left)           |
+| `game:invite-ended`     | Your invitation was declined, expired, or the player became unavailable |
+| `game:started`          | A match began (or was restored): game, opponent, your view, score       |
+| `game:state`            | A move was made: your view, the score, and `outcome` if it finished     |
+| `game:ended`            | The match ended because a player left                                   |
+
+The rules:
+
+- A player is `available`, `inviting`, `invited` or `playing`. Anyone who is not
+  available can neither send nor receive an invitation, until it is answered or
+  expires (30 seconds), or the match ends.
+- A match ends when a player leaves it or the room, or when the break ends.
+- The player ids are opaque and only valid while that player stays in the room;
+  account and guest keys are never sent.
+- Each result of a game or round calls `recordMatch` (section 5) for registered
+  players; draws and guests save nothing. If saving fails the error is logged and
+  the match continues.
+- A reload keeps the match for the same 15 seconds as the room. The score lives
+  on the server and comes back with `game:started` after `game:sync`; the other
+  player gets "not connected" errors meanwhile, and the match ends only if the
+  player does not return.
+
+**Adding a game** takes no socket code: write its rules with `defineGame`
+(`start`, `move`, `view`; see `src/games/rps.rules.ts`), add it to the registry in
+`src/games/index.ts`, then add its title in `frontend/src/lib/games.ts` and a
+component that reads its view and sends moves with `lobby.move`
+(`frontend/src/components/RockPaperScissors.tsx`). Test the rules as pure
+functions, like `src/games/rps.rules.test.ts`.
 
 ---
 
@@ -810,8 +860,10 @@ WebSocket layer).
 
 ## 9. Testing
 
-The removed Node API/database suites and their test:types/test:api/test:db scripts
-are no longer available. The current test command runs Vitest source tests:
+There are two suites, both on Vitest.
+
+**Unit tests** (`src/**/*.test.ts`) need no database: room rules, participants,
+rock paper scissors, the game lobby and its rules. They are what CI runs.
 
 ```bash
 cd backend
@@ -821,45 +873,71 @@ npm run build
 npm test
 ```
 
-The room and RPS test files still need their teammate-owned updates for the new
-signatures; see guide.md for the handoff. Their existing type errors currently
-block the full backend build. Runtime-source lint and formatting are checked
-separately while that work is pending.
+**Database tests** (`test/`) run against a real PostgreSQL and are not part of
+`npm test`. They use the disposable database from `compose.test.yml`
+(`127.0.0.1:55432`, in memory, separate from the app database). The suite refuses
+to run unless it is connected to a database named `wepomodoro_test` on the local
+machine, applies the migrations itself and cleans up the rows it created.
 
-The username changes were checked with temporary diagnostic fixtures against
-local PostgreSQL, including simultaneous case-insensitive guest claims, expiry
-and logout reuse, registered-name protection, simulated 42 lookup outages and
-missing configuration, recovery after a failed lookup, pending signup checks,
-existing OAuth login during an outage and verified 42 OAuth signup. Those
-fixtures were cleaned up. These checks are not a replacement for adding the
-corresponding auth regression cases to the maintained test suite.
+```bash
+cd backend
+npm run test:db:up     # start the test database
+npm run test:db        # run test/auth.test.ts
+npm run test:db:down   # stop it (wipes its data)
+```
+
+`TEST_DATABASE_URL` can point at another local `wepomodoro_test` database.
+
+`test/auth.test.ts` starts the real Express app on a random port, with fake OAuth
+providers, a fake 42 lookup and a fake mailer, and covers:
+
+- guest names: case and whitespace variants, registered names, simultaneous claims
+  (exactly one guest wins) and reuse after the session expired;
+- the 42 reservation: 503 when 42 fails or has no credentials, recovery after a
+  failed lookup, a real 42 login refused for guests, signups and renames;
+- OAuth: an existing account signing in during a 42 outage, a verified 42 sign-up,
+  Google logins that collide with a 42 login;
+- accounts without a password: `hasPassword`, deleting such an account, and the
+  password check on two-factor changes.
+
+Not covered by automated tests: the WebSocket handlers (they were checked with
+throwaway scripts), the rest of the HTTP API, and the frontend UI. The removed
+older suites (`test/api.test.ts`, `test/database.test.ts`) are in git history
+before commit `f93e53b` and can be mined for cases.
 
 ---
 
 ## 10. Source map and frontend integration
 
-| File                                        | Role                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------ |
-| `src/index.ts`                              | Startup, cleanup worker, graceful shutdown                         |
-| `src/app.ts`                                | Injectable Express app, CORS, JSON parsing, consistent errors      |
-| `src/api/router.ts`                         | The endpoint contract above                                        |
-| `src/api/common.ts`                         | Validation, identity types, realtime hooks, serializable retries   |
-| `src/api/lifecycle.ts`                      | Logout, account deletion, expiry cleanup (guests included)         |
-| `src/auth/auth.service.ts`                  | Passwords, token issuance/authentication, guests, profiles         |
-| `src/auth/pending.service.ts`               | Pending signups: emailed code, resend, cancel, completion          |
-| `src/auth/twofactor.service.ts`             | Emailed codes: sign-in challenge, turning two-factor on/off        |
-| `src/auth/oauth.providers.ts`               | Google, GitHub and 42: token swap and profile fetch                |
-| `src/auth/oauth.service.ts`                 | OAuth state, link or create the user, one-time code exchange       |
-| `src/auth/reserved.service.ts`              | Reserved 42 logins: cached lookup, fail closed, 409/503            |
-| `src/friends/friends.service.ts`            | Friend requests, accept, list (with realtime presence), remove     |
-| `src/friends/social.service.ts`             | `areFriends` helper                                                |
-| `src/stats/stats.service.ts`                | Statistics, `addFocusedSeconds` and `recordMatch` for the realtime |
-| `src/users/users.service.ts`                | Avatars and public profiles                                        |
-| `src/users/role.ts`                         | `users:role` CLI to grant or remove admin                          |
-| `src/admin/admin.service.ts`                | Admin guard, user management, guest list and delete, eject         |
-| `prisma/schema.prisma`                      | Data model                                                         |
-| `compose.test.yml`                          | Disposable test database, separate from the app Compose file       |
-| `test/api.test.ts`, `test/database.test.ts` | HTTP and real-PostgreSQL integration cases                         |
+| File                                    | Role                                                                |
+| --------------------------------------- | ------------------------------------------------------------------- |
+| `src/index.ts`                          | Startup, cleanup worker, graceful shutdown                          |
+| `src/app.ts`                            | Injectable Express app, CORS, JSON parsing, consistent errors       |
+| `src/api/router.ts`                     | The endpoint contract above                                         |
+| `src/api/common.ts`                     | Validation, identity types, realtime hooks, serializable retries    |
+| `src/api/lifecycle.ts`                  | Logout, account deletion, expiry cleanup (guests included)          |
+| `src/auth/auth.service.ts`              | Passwords, token issuance/authentication, guests, profiles          |
+| `src/auth/pending.service.ts`           | Pending signups: emailed code, resend, cancel, completion           |
+| `src/auth/twofactor.service.ts`         | Emailed codes: sign-in challenge, turning two-factor on/off         |
+| `src/auth/oauth.providers.ts`           | Google, GitHub and 42: token swap and profile fetch                 |
+| `src/auth/oauth.service.ts`             | OAuth state, link or create the user, one-time code exchange        |
+| `src/auth/reserved.service.ts`          | Reserved 42 logins: cached lookup, fail closed, 409/503             |
+| `src/friends/friends.service.ts`        | Friend requests, accept, list (with realtime presence), remove      |
+| `src/friends/social.service.ts`         | `areFriends` helper                                                 |
+| `src/stats/stats.service.ts`            | Statistics, `addFocusedSeconds` and `recordMatch` for the realtime  |
+| `src/rooms/rooms.ts`, `participants.ts` | Room rules and timer maths; one visit per identity across tabs      |
+| `src/rps/rps.ts`                        | Rock paper scissors rules (choices, outcome)                        |
+| `src/games/lobby.ts`                    | Game-agnostic invitations, busy rules and matches                   |
+| `src/games/rules.ts`, `index.ts`        | The rules interface every game implements, and the registry         |
+| `src/games/rps.rules.ts`                | Rock paper scissors as a game for the lobby                         |
+| `src/sockets/registerSocketHandlers.ts` | The Socket.IO server: rooms, chat, lobby, presence                  |
+| `src/sockets/types.ts`                  | The typed socket protocol (mirrored in `frontend/src/roomTypes.ts`) |
+| `src/users/users.service.ts`            | Avatars and public profiles                                         |
+| `src/users/role.ts`                     | `users:role` CLI to grant or remove admin                           |
+| `src/admin/admin.service.ts`            | Admin guard, user management, guest list and delete, eject          |
+| `prisma/schema.prisma`                  | Data model                                                          |
+| `compose.test.yml`                      | Disposable test database, separate from the app Compose file        |
+| `test/auth.test.ts`                     | Auth integration tests on a real PostgreSQL (`npm run test:db`)     |
 
 `dotenv` is a runtime dependency so a production install can load its
 environment. The old unauthenticated `users.ts` router and the `users.service.ts`

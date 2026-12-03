@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
 import { api, post, errMsg } from "../api";
-import { useAuthStore } from "../authStore";
 import FormWrapper from "../components/FormWrapper";
 import { FormHeader } from "../components/FormHeader";
 
 export default function SecurityPanel() {
-  const navigate = useNavigate();
-  const logout = useAuthStore((s) => s.logout);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -58,20 +54,6 @@ export default function SecurityPanel() {
     }
   };
 
-  const deleteAccount = async () => {
-    if (!window.confirm("¿Borrar tu cuenta para siempre?")) return;
-    try {
-      await api("/users/me", {
-        method: "DELETE",
-        body: JSON.stringify({ password }),
-      });
-      logout();
-      void navigate("/");
-    } catch (err) {
-      setMessage(errMsg(err));
-    }
-  };
-
   const input =
     "w-full px-4 py-3 border-2 border-black dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:border-red-600 dark:bg-slate-900 dark:text-white";
 
@@ -110,12 +92,6 @@ export default function SecurityPanel() {
             className="px-4 py-2 rounded-full bg-red-600 text-white text-sm font-semibold hover:bg-red-700 cursor-pointer"
           >
             {codeSent ? "Confirmar" : enabled ? "Desactivar" : "Activar"}
-          </button>
-          <button
-            onClick={() => void deleteAccount()}
-            className="px-4 py-2 rounded-full border border-red-600 text-red-600 text-sm font-semibold hover:bg-red-50 dark:hover:bg-slate-900 cursor-pointer"
-          >
-            Borrar cuenta
           </button>
         </div>
 

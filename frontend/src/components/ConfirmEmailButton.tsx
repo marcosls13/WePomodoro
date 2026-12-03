@@ -21,12 +21,7 @@ export default function ConfirmEmailButton({
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
 
-  if (isVerified)
-    return (
-      <span className="inline-flex self-start items-center rounded-full bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-        Email verified
-      </span>
-    );
+  if (isVerified) return null; // the verified badge is shown beside the email on Profile
 
   async function sendCode() {
     setBusy(true);

@@ -509,13 +509,18 @@ export function createRouter(
     );
   });
 
+  // The profile plus whether it has a password (OAuth-only accounts do not);
+  // the hash itself never leaves the server.
+  const profileWithPassword = async (id: number) => {
+    const { passwordHash, ...profile } = await ctx.db.user.findUniqueOrThrow({
+      where: { id },
+      select: { ...profileSelect, passwordHash: true },
+    });
+    return { ...profile, hasPassword: passwordHash !== null };
+  };
+
   router.get("/users/me", async (req, res) => {
-    res.json(
-      await ctx.db.user.findUniqueOrThrow({
-        where: { id: registered(actor(res)) },
-        select: profileSelect,
-      }),
-    );
+    res.json(await profileWithPassword(registered(actor(res))));
   });
 
   router.patch("/users/me", async (req, res) => {
@@ -539,13 +544,15 @@ export function createRouter(
     });
     // A new address starts unverified; mail it a code right away.
     if (!updated.emailVerifiedAt) await sendVerificationCode(ctx, updated.id);
-    res.json(updated);
+    res.json(await profileWithPassword(updated.id));
   });
 
   router.delete("/users/me", async (req, res) => {
     const id = registered(actor(res));
     const user = await ctx.db.user.findUniqueOrThrow({ where: { id } });
+    // OAuth-only accounts have no password to check; the frontend confirms.
     if (
+      user.passwordHash !== null &&
       !(await verifyPassword(
         currentPassword(body(req).password),
         user.passwordHash,

@@ -7,6 +7,7 @@ interface UserProfile {
   email: string;
   role: "USER" | "ADMIN";
   emailVerifiedAt: string | null;
+  hasPassword: boolean; // false for OAuth-only accounts
 }
 
 interface ProfileState {

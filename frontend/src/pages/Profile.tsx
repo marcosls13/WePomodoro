@@ -8,6 +8,10 @@ import SecurityPanel from "./SecurityPanel";
 import ConfirmEmailButton from "../components/ConfirmEmailButton";
 import AdminPanel from "../components/AdminPanel";
 import ChangePassword from "../components/ChangePassword";
+import DeleteAccount from "../components/DeleteAccount";
+
+// Same limit as the backend (users.service.ts avatarMaxBytes).
+const AVATAR_MAX_BYTES = 512 * 1024;
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -25,6 +29,7 @@ export default function Profile() {
     "idle" | "saving" | "saved" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchUser();
@@ -60,6 +65,11 @@ export default function Profile() {
   };
 
   const handleAvatar = async (file: File) => {
+    setAvatarError(null);
+    if (file.size > AVATAR_MAX_BYTES) {
+      setAvatarError("That image is too large. The maximum size is 512 KB.");
+      return;
+    }
     try {
       await api("/users/me/avatar", {
         method: "PUT",
@@ -68,8 +78,7 @@ export default function Profile() {
       });
       bumpAvatar();
     } catch (err) {
-      setSubmitState("error");
-      setErrorMessage(errMsg(err));
+      setAvatarError(errMsg(err));
     }
   };
 
@@ -105,24 +114,40 @@ export default function Profile() {
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
                 Información de Perfil
               </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {user.email}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {user.email}
+                </p>
+                {user.emailVerifiedAt && (
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    Email verified
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          <label className="px-5 py-2.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 text-sm font-semibold rounded-full transition-colors cursor-pointer border border-gray-200 dark:border-slate-700">
-            Change Profile Picture
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleAvatar(file);
-              }}
-            />
-          </label>
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <label className="px-5 py-2.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 text-sm font-semibold rounded-full transition-colors cursor-pointer border border-gray-200 dark:border-slate-700">
+              Change Profile Picture
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  // Let the same file be chosen again after an error.
+                  e.target.value = "";
+                  if (file) void handleAvatar(file);
+                }}
+              />
+            </label>
+            {avatarError && (
+              <p className="max-w-[16rem] text-xs font-medium text-red-600 dark:text-red-400 sm:text-right">
+                {avatarError}
+              </p>
+            )}
+          </div>
         </div>
 
         <form
@@ -179,19 +204,24 @@ export default function Profile() {
 
       <ActivityBoard />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <SecurityPanel />
-        <ChangePassword />
-      </div>
+      {user.hasPassword && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <SecurityPanel />
+          <ChangePassword />
+        </div>
+      )}
 
       {user.role === "ADMIN" && <AdminPanel />}
 
-      <button
-        onClick={() => void handleLogout()}
-        className="px-5 py-2.5 rounded-full bg-gray-900 text-white text-sm font-semibold hover:bg-gray-700 transition-colors cursor-pointer dark:bg-slate-800"
-      >
-        Cerrar sesión
-      </button>
+      <div className="flex flex-wrap gap-3">
+        <button
+          onClick={() => void handleLogout()}
+          className="px-5 py-2.5 rounded-full bg-gray-900 text-white text-sm font-semibold hover:bg-gray-700 transition-colors cursor-pointer dark:bg-slate-800"
+        >
+          Cerrar sesión
+        </button>
+        <DeleteAccount hasPassword={user.hasPassword} />
+      </div>
     </div>
   );
 }

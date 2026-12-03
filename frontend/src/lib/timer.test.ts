@@ -4,17 +4,17 @@ import { formatTime, timerAt } from "./timer";
 const settings = { focusSeconds: 100, breakSeconds: 60 };
 
 describe("formatTime", () => {
-  test("formats hours, minutes and seconds", () => {
-    expect(formatTime(0)).toBe("00h : 00m : 00s");
-    expect(formatTime(59)).toBe("00h : 00m : 59s");
-    expect(formatTime(61)).toBe("00h : 01m : 01s");
-    expect(formatTime(3600)).toBe("01h : 00m : 00s");
-    expect(formatTime(3725)).toBe("01h : 02m : 05s");
+  test("formats minutes and seconds", () => {
+    expect(formatTime(0)).toBe("00:00");
+    expect(formatTime(59)).toBe("00:59");
+    expect(formatTime(61)).toBe("01:01");
+    expect(formatTime(3599)).toBe("59:59");
+    expect(formatTime(3600)).toBe("60:00");
   });
 
   test("clamps negatives to zero and rounds fractions up", () => {
-    expect(formatTime(-1)).toBe("00h : 00m : 00s");
-    expect(formatTime(0.2)).toBe("00h : 00m : 01s");
+    expect(formatTime(-1)).toBe("00:00");
+    expect(formatTime(0.2)).toBe("00:01");
   });
 });
 

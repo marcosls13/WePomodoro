@@ -23,5 +23,5 @@ export function timerAt(
 }
 export function formatTime(seconds: number): string {
   const value = Math.max(0, Math.ceil(seconds));
-  return `${String(Math.floor(value / 3600)).padStart(2, "0")}h : ${String(Math.floor(value / 60) % 60).padStart(2, "0")}m : ${String(value % 60).padStart(2, "0")}s`;
+  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 }

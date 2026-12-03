@@ -20,6 +20,11 @@ export default function GamesMenu({
   onSelectGame: (id: string) => void;
 }) {
   const games = [
+    {
+      id: "rps",
+      name: "Rock Paper Scissors",
+      icon: <span className="block h-12 w-12 text-4xl leading-[3rem]">✊</span>,
+    },
     { id: "cookie", name: "Cookie Clicker", icon: <Cookie /> },
     { id: "tictactoe", name: "Tic Tac", icon: <TicTacToeIcon /> },
     { id: "connect4", name: "Conecta 4", icon: <Connect4 /> },

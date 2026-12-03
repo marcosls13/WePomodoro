@@ -1,5 +1,5 @@
 import { motion, type Variants } from "motion/react";
-import { Cookie, TicTacToeIcon, Connect4 } from "./icons/Icons";
+import { Cookie, TicTacToeIcon } from "./icons/Icons";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -26,8 +26,7 @@ export default function GamesMenu({
       icon: <span className="block h-12 w-12 text-4xl leading-[3rem]">✊</span>,
     },
     { id: "cookie", name: "Cookie Clicker", icon: <Cookie /> },
-    { id: "tictactoe", name: "Tic Tac", icon: <TicTacToeIcon /> },
-    { id: "connect4", name: "Conecta 4", icon: <Connect4 /> },
+    { id: "tictactoe", name: "Tic Tac Toe", icon: <TicTacToeIcon /> },
   ];
 
   return (

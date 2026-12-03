@@ -49,7 +49,7 @@ describe("Rock paper scissors", () => {
   });
 
   test("pending pick", () => {
-    const pick = { socketId: "socket-1", name: "Ana", choice: "rock" } as const;
+    const pick = { identityKey: "ana", name: "Ana", choice: "rock" } as const;
 
     expect(getPendingPick("ROOM01")).toBeUndefined();
     setPendingPick("ROOM01", pick);

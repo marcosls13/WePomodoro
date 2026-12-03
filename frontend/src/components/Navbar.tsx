@@ -1,53 +1,11 @@
 import { useState } from "react";
-import { NavLink } from "react-router";
 import Logo from "./Logo.tsx";
 import NightSwitch from "./NightSwitch";
-
-interface NavItemProps {
-  to: string;
-  content: string;
-  isPrimary?: boolean;
-  onClick: () => void;
-}
-
-function NavbarButton({
-  to,
-  content,
-  isPrimary = false,
-  onClick,
-}: NavItemProps) {
-  const baseStyles =
-    "px-6 py-2.5 rounded-full font-medium transition-all duration-200 text-sm block";
-  const primaryStyles =
-    "bg-red-600 text-white shadow-md hover:bg-red-700 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]";
-  const secondaryStyles = "text-gray-600 hover:text-gray-900 hover:bg-gray-100";
-
-  return (
-    <li>
-      <NavLink
-        to={to}
-        onClick={onClick}
-        className={({ isActive }) =>
-          `${baseStyles} ${isPrimary ? primaryStyles : secondaryStyles} ${
-            !isPrimary && isActive
-              ? "text-gray-900 bg-gray-100 font-semibold"
-              : ""
-          }`
-        }
-      >
-        {content}
-      </NavLink>
-    </li>
-  );
-}
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
-  };
-  const closeMenu = () => {
-    setIsMenuOpen(false);
   };
 
   return (
@@ -90,7 +48,6 @@ export default function Navbar() {
           </svg>
         </button>
 
-        {/* Menú de navegación (Escritorio y Móvil desplegable) */}
         <ul
           className={`
           flex flex-col md:flex-row items-center gap-2 md:gap-1
@@ -102,15 +59,6 @@ export default function Navbar() {
           ${isMenuOpen ? "opacity-100 scale-y-100" : "opacity-0 scale-y-0 md:opacity-100 md:scale-y-100 pointer-events-none md:pointer-events-auto"}
         `}
         >
-          <NavbarButton to="/" content="Home" onClick={closeMenu} />
-
-          <div className="w-full h-px bg-gray-100 dark:bg-slate-800 md:hidden my-2"></div>
-          <NavbarButton
-            to="/"
-            content="Own your time"
-            isPrimary={true}
-            onClick={closeMenu}
-          />
           <NightSwitch />
         </ul>
       </nav>

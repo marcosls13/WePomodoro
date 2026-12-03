@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ApiError } from "../api/common.js";
 import {
   addChatMessage,
+  breakEndsAt,
   createRoom,
   deleteEmptyRoom,
   focusedSeconds,
@@ -144,5 +145,28 @@ describe("focusedSeconds", () => {
     const room = started();
 
     expect(focusedSeconds(room, 60_000, 10_000)).toBe(0);
+  });
+});
+
+describe("breakEndsAt", () => {
+  // focus 0-100s, break 100-160s, focus 160-260s, break 260-320s
+  test("is null before the start and while focusing", () => {
+    expect(breakEndsAt(make(), 50_000)).toBeNull();
+
+    const room = make();
+    startRoom(room, 0, "creator");
+    expect(breakEndsAt(room, 0)).toBeNull();
+    expect(breakEndsAt(room, 99_999)).toBeNull();
+    expect(breakEndsAt(room, 160_000)).toBeNull();
+    expect(breakEndsAt(room, -1)).toBeNull();
+  });
+
+  test("returns when the current break ends", () => {
+    const room = make();
+    startRoom(room, 0, "creator");
+
+    expect(breakEndsAt(room, 100_000)).toBe(160_000);
+    expect(breakEndsAt(room, 150_000)).toBe(160_000);
+    expect(breakEndsAt(room, 270_000)).toBe(320_000);
   });
 });

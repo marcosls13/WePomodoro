@@ -15,6 +15,13 @@ export class Participants {
     return this.visits.get(identityKey)?.room;
   }
 
+  // One entry per account or guest in the room, however many tabs it has open.
+  playersIn(room: Room): string[] {
+    return [...this.visits]
+      .filter(([, visit]) => visit.room === room)
+      .map(([identityKey]) => identityKey);
+  }
+
   join(identityKey: string, socketId: string, room: Room, now: number): void {
     const current = this.visits.get(identityKey);
     if (current && current.room !== room)

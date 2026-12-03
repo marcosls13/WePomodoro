@@ -80,4 +80,19 @@ describe("Participants", () => {
     }).not.toThrow();
     expect(p.roomOf("ana")).toBe(b);
   });
+
+  test("lists each identity in a room once, whatever its tabs", () => {
+    const p = new Participants();
+    const a = startedRoom();
+    const b = startedRoom();
+
+    p.join("ana", "s1", a, 0);
+    p.join("ana", "s2", a, 0);
+    p.join("bob", "s3", a, 0);
+    p.join("eve", "s4", b, 0);
+
+    expect(p.playersIn(a).sort()).toEqual(["ana", "bob"]);
+    p.leave("bob", "s3", 1000);
+    expect(p.playersIn(a)).toEqual(["ana"]);
+  });
 });

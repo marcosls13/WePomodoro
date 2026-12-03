@@ -71,6 +71,15 @@ export function roomState(room: Room, now: number) {
 export function addChatMessage(room: Room, message: RoomMessage): void {
   room.messages = [...room.messages.slice(-99), message];
 }
+// When the current break ends (ms timestamp), or null outside a break:
+// waiting for the start, or focusing.
+export function breakEndsAt(room: Room, now: number): number | null {
+  if (room.startedAt === null || now < room.startedAt) return null;
+  const { focusSeconds: focus, breakSeconds: rest } = room.settings;
+  const cycle = (focus + rest) * 1000;
+  const position = (now - room.startedAt) % cycle;
+  return position < focus * 1000 ? null : now - position + cycle;
+}
 // Integrate only the focus portions of [from, to), including full cycles.
 export function focusedSeconds(room: Room, from: number, to: number): number {
   if (room.startedAt === null) return 0;

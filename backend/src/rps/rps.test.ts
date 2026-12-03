@@ -1,13 +1,5 @@
 import { expect, test, describe } from "vitest";
-import {
-  clearPendingPick,
-  getOutcome,
-  getPendingPick,
-  isChoice,
-  parsePick,
-  parsePlayerName,
-  setPendingPick,
-} from "./rps.js";
+import { getOutcome, isChoice, parsePick, parsePlayerName } from "./rps.js";
 
 describe("Rock paper scissors", () => {
   test("isChoice", () => {
@@ -46,16 +38,5 @@ describe("Rock paper scissors", () => {
     expect(getOutcome("rock", "paper")).toBe("lose");
     expect(getOutcome("paper", "scissors")).toBe("lose");
     expect(getOutcome("rock", "rock")).toBe("draw");
-  });
-
-  test("pending pick", () => {
-    const pick = { identityKey: "ana", name: "Ana", choice: "rock" } as const;
-
-    expect(getPendingPick("ROOM01")).toBeUndefined();
-    setPendingPick("ROOM01", pick);
-    expect(getPendingPick("ROOM01")).toEqual(pick);
-    expect(getPendingPick("ROOM02")).toBeUndefined();
-    clearPendingPick("ROOM01");
-    expect(getPendingPick("ROOM01")).toBeUndefined();
   });
 });

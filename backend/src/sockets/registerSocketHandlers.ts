@@ -19,13 +19,8 @@ import {
   startRoom,
   type Room,
 } from "../rooms/rooms.js";
-import {
-  clearPendingPick,
-  getOutcome,
-  getPendingPick,
-  isChoice,
-  setPendingPick,
-} from "../rps/rps.js";
+import { games } from "../games/index.js";
+import { GameLobby, type Invite } from "../games/lobby.js";
 import type { Ack, RoomState, TypedServer, TypedSocket } from "./types.js";
 
 async function identify(ctx: Context, token: unknown) {
@@ -63,7 +58,14 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
   const guestTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const roomTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const creatorTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  const pendingCycles = new WeakMap<Room, number>();
+  const lobby = new GameLobby(games);
+  const inviteTimers = new Set<ReturnType<typeof setTimeout>>();
+  // A reload closes the socket first: keep the player's match for the same
+  // 15 seconds the room is kept, and drop it only if they do not come back.
+  const gameDrops = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; room: Room }
+  >();
   let stopping = false;
   const now = () => ctx.now().getTime();
   const report = (error: unknown) => {
@@ -131,6 +133,94 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
     if (timer) clearTimeout(timer);
     creatorTimers.delete(code);
   }
+  const nameOf = (key: string, room: Room) =>
+    roomSockets(key, room)[0]?.data.name ?? "A player";
+  // Identity keys are "u:<id>" for accounts and "g:<session>" for guests.
+  const userIdOf = (key: string) =>
+    key.startsWith("u:") ? Number(key.slice(2)) : null;
+  // Everyone in the room gets the player list, with their own entry marked.
+  function broadcastPlayers(room: Room) {
+    if (stopping) return;
+    const at = now();
+    const keys = participants.playersIn(room);
+    const list = keys.map((key) => ({
+      key,
+      id: lobby.publicId(key),
+      name: nameOf(key, room),
+      status: lobby.statusOf(key, at),
+    }));
+    for (const key of keys) {
+      const players = list.map(({ key: other, ...player }) => ({
+        ...player,
+        you: other === key,
+      }));
+      for (const tab of roomSockets(key, room))
+        tab.emit("game:players", players);
+    }
+  }
+  // Tell the inviters of timed-out invitations and close the invitees' popups.
+  function expireInvites() {
+    for (const invite of lobby.sweep(now())) {
+      for (const tab of roomSockets(invite.from, invite.room))
+        tab.emit("game:invite-ended", {
+          reason: "expired",
+          name: nameOf(invite.to, invite.room),
+        });
+      for (const tab of roomSockets(invite.to, invite.room))
+        tab.emit("game:invite-cancelled", invite.id);
+      broadcastPlayers(invite.room);
+    }
+  }
+  function scheduleInviteExpiry(invite: Invite) {
+    const timer = setTimeout(
+      () => {
+        inviteTimers.delete(timer);
+        enqueue(() => {
+          expireInvites();
+          return Promise.resolve();
+        });
+      },
+      Math.max(0, invite.expiresAt - now()) + 5,
+    );
+    inviteTimers.add(timer);
+  }
+  // The identity left the room: end its invitations and match, tell the others.
+  function dropGame(key: string, room: Room, name: string) {
+    const { invites, match } = lobby.dropPlayer(key);
+    for (const invite of invites) {
+      if (invite.from === key)
+        for (const tab of roomSockets(invite.to, room))
+          tab.emit("game:invite-cancelled", invite.id);
+      else
+        for (const tab of roomSockets(invite.from, room))
+          tab.emit("game:invite-ended", { reason: "unavailable", name });
+    }
+    if (match)
+      for (const tab of roomSockets(lobby.opponentOf(match, key), room))
+        tab.emit("game:ended", { reason: "opponent-left", name });
+    broadcastPlayers(room);
+  }
+  function scheduleGameDrop(key: string, room: Room, name: string, at: number) {
+    const timer = setTimeout(
+      () => {
+        gameDrops.delete(key);
+        enqueue(() => {
+          if (participants.roomOf(key) !== room) dropGame(key, room, name);
+          return Promise.resolve();
+        });
+      },
+      Math.max(0, at + 15000 - now()),
+    );
+    gameDrops.set(key, { timer, room });
+  }
+  // Back in the same room: the match goes on. In another one: the old match ends.
+  function settleGameDrop(key: string, room: Room, name: string) {
+    const pending = gameDrops.get(key);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    gameDrops.delete(key);
+    if (pending.room !== room) dropGame(key, pending.room, name);
+  }
   async function closeWaitingRoom(room: Room) {
     clearCreatorTimer(room.code);
     if (
@@ -141,7 +231,6 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
     )
       return;
     clearRoomTimer(room.code);
-    clearPendingPick(room.code);
     for (const member of io.sockets.sockets.values()) {
       if (member.data.membership?.room !== room) continue;
       member.emit("room:closed", {
@@ -170,8 +259,12 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
     const key = keyOf(socket.data.actor);
     const result = participants.leave(key, socket.id, at);
     await socket.leave(room.code);
-    if (result?.finished && getPendingPick(room.code)?.identityKey === key)
-      clearPendingPick(room.code);
+    if (result?.finished) {
+      if (grace && !stopping) {
+        scheduleGameDrop(key, room, socket.data.name, at);
+        broadcastPlayers(room);
+      } else dropGame(key, room, socket.data.name);
+    }
     if (room.members.size === 0) {
       clearRoomTimer(room.code);
       if (grace && !stopping) {
@@ -210,11 +303,13 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
     const key = keyOf(socket.data.actor);
     // Reject another room while any tab/device still belongs to the first one.
     participants.join(key, socket.id, room, now());
+    settleGameDrop(key, room, socket.data.name);
     clearRoomTimer(room.code);
     if (key === room.creatorKey) clearCreatorTimer(room.code);
     socket.data.membership = { room };
     await socket.join(room.code);
     await notifyFriends(socket.data.actor.userId);
+    broadcastPlayers(room);
     return roomState(room, now());
   }
   function scheduleGuestCleanup(socket: TypedSocket, at: number) {
@@ -363,63 +458,147 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
         return Promise.resolve(null);
       });
     });
-    socket.on("rps:pick", (choice, ack) => {
+    // A reloaded or newly opened tab asks for the current lobby state.
+    socket.on("game:sync", (ack) => {
+      run(ack, () => {
+        const room = requireRoom();
+        const at = now();
+        broadcastPlayers(room);
+        const match = lobby.matchOf(key, at);
+        const pending = lobby.pendingFor(key, at);
+        if (match)
+          socket.emit("game:started", {
+            game: match.game,
+            opponent: nameOf(lobby.opponentOf(match, key), room),
+            view: lobby.viewOf(match, lobby.seatOf(match, key)),
+            score: lobby.scoreOf(match, lobby.seatOf(match, key)),
+          });
+        else if (pending)
+          socket.emit("game:invited", {
+            inviteId: pending.id,
+            game: pending.game,
+            from: nameOf(pending.from, room),
+          });
+        return Promise.resolve(null);
+      });
+    });
+    socket.on("game:invite", (game, playerId, ack) => {
+      run(ack, () => {
+        const room = requireRoom();
+        if (typeof game !== "string" || typeof playerId !== "string")
+          throw new ApiError(400, "Invalid invitation");
+        const to = lobby.keyFor(playerId);
+        if (!to || participants.roomOf(to) !== room)
+          throw new ApiError(404, "That player is not in this room");
+        const invite = lobby.invite(room, game, key, to, now());
+        scheduleInviteExpiry(invite);
+        for (const tab of roomSockets(to, room))
+          tab.emit("game:invited", {
+            inviteId: invite.id,
+            game,
+            from: socket.data.name,
+          });
+        broadcastPlayers(room);
+        return Promise.resolve(null);
+      });
+    });
+    socket.on("game:respond", (inviteId, accept, ack) => {
+      run(ack, () => {
+        const room = requireRoom();
+        if (typeof inviteId !== "string" || typeof accept !== "boolean")
+          throw new ApiError(400, "Invalid answer");
+        const answer = lobby.respond(inviteId, key, accept, now());
+        // Close the popup in every tab of the invited player.
+        for (const tab of roomSockets(key, room))
+          tab.emit("game:invite-cancelled", inviteId);
+        const { invite, match } = answer;
+        if (!match) {
+          for (const tab of roomSockets(invite.from, room))
+            tab.emit("game:invite-ended", {
+              reason: "declined",
+              name: socket.data.name,
+            });
+        } else
+          for (const player of match.players)
+            for (const tab of roomSockets(player, room))
+              tab.emit("game:started", {
+                game: match.game,
+                opponent: nameOf(lobby.opponentOf(match, player), room),
+                view: lobby.viewOf(match, lobby.seatOf(match, player)),
+                score: lobby.scoreOf(match, lobby.seatOf(match, player)),
+              });
+        broadcastPlayers(room);
+        return Promise.resolve(null);
+      });
+    });
+    socket.on("game:move", (move, ack) => {
       run(ack, async () => {
         const room = requireRoom();
-        if (!isChoice(choice)) throw new ApiError(400, "Invalid choice");
-        if (
-          room.startedAt === null ||
-          ((now() - room.startedAt) / 1000) %
-            (room.settings.focusSeconds + room.settings.breakSeconds) <
-            room.settings.focusSeconds
-        )
-          throw new ApiError(409, "Games are available during breaks");
-        const cycle = Math.floor(
-          (now() - room.startedAt) /
-            1000 /
-            (room.settings.focusSeconds + room.settings.breakSeconds),
+        const current = lobby.matchOf(key, now());
+        if (!current) throw new ApiError(404, "You are not in a match");
+        // Do not play against, or record stats for, a removed account.
+        const opponent = await validatedOpponent(
+          lobby.opponentOf(current, key),
+          room,
         );
-        if (pendingCycles.get(room) !== cycle) clearPendingPick(room.code);
-        pendingCycles.set(room, cycle);
-        const mine = { identityKey: key, name: socket.data.name, choice };
-        const waiting = getPendingPick(room.code);
-        const opponent =
-          waiting && waiting.identityKey !== key
-            ? await validatedOpponent(waiting.identityKey, room)
-            : null;
-        if (!waiting || !opponent) {
-          setPendingPick(room.code, mine);
-          for (const tab of roomSockets(key, room)) tab.emit("rps:waiting");
-          return null;
-        }
-        clearPendingPick(room.code);
-        if (!socket.connected || socket.data.membership?.room !== room)
-          throw new ApiError(409, "Connection closed; pick again");
-        const outcome = getOutcome(choice, waiting.choice);
-        if (outcome !== "draw") {
-          const winner = outcome === "win" ? socket : opponent;
-          const loser = outcome === "win" ? opponent : socket;
-          await recordMatch(
-            ctx,
-            winner.data.actor.userId,
-            loser.data.actor.userId,
+        if (!opponent)
+          throw new ApiError(
+            409,
+            "Your opponent is not connected right now; try again in a moment",
           );
+        if (!socket.connected || socket.data.membership?.room !== room)
+          throw new ApiError(409, "Connection closed; move again");
+        const { match, result } = lobby.move(key, move, now());
+        if (result && result.winner !== null) {
+          const winner = userIdOf(match.players[result.winner]);
+          const loser = userIdOf(match.players[result.winner === 0 ? 1 : 0]);
+          // Guests keep no totals: nothing to save when both are guests.
+          if (winner !== null || loser !== null)
+            try {
+              await recordMatch(ctx, winner, loser);
+            } catch (error) {
+              // The game goes on; only the saved totals miss this result.
+              report(error);
+            }
         }
-        for (const tab of roomSockets(key, room))
-          tab.emit("rps:result", {
-            yours: choice,
-            theirs: waiting.choice,
-            opponentName: opponent.data.name,
-            outcome,
-          });
-        for (const tab of roomSockets(waiting.identityKey, room))
-          tab.emit("rps:result", {
-            yours: waiting.choice,
-            theirs: choice,
-            opponentName: socket.data.name,
-            outcome: getOutcome(waiting.choice, choice),
-          });
+        for (const player of match.players) {
+          const seat = lobby.seatOf(match, player);
+          const outcome = !result
+            ? null
+            : result.winner === null
+              ? "draw"
+              : result.winner === seat
+                ? "win"
+                : "lose";
+          for (const tab of roomSockets(player, room))
+            tab.emit("game:state", {
+              game: match.game,
+              view: lobby.viewOf(match, seat),
+              score: lobby.scoreOf(match, seat),
+              outcome,
+            });
+        }
         return null;
+      });
+    });
+    socket.on("game:leave", (ack) => {
+      run(ack, () => {
+        const room = requireRoom();
+        const match = lobby.leaveMatch(key);
+        if (match) {
+          for (const tab of roomSockets(lobby.opponentOf(match, key), room))
+            tab.emit("game:ended", {
+              reason: "opponent-left",
+              name: socket.data.name,
+            });
+          for (const tab of roomSockets(key, room))
+            tab.emit("game:ended", {
+              reason: "you-left",
+              name: nameOf(lobby.opponentOf(match, key), room),
+            });
+          broadcastPlayers(room);
+        }
+        return Promise.resolve(null);
       });
     });
     socket.on("disconnect", () => {
@@ -475,6 +654,8 @@ export function registerSocketHandlers(io: TypedServer, ctx: Context) {
     for (const timer of guestTimers.values()) clearTimeout(timer);
     for (const timer of roomTimers.values()) clearTimeout(timer);
     for (const timer of creatorTimers.values()) clearTimeout(timer);
+    for (const timer of inviteTimers) clearTimeout(timer);
+    for (const { timer } of gameDrops.values()) clearTimeout(timer);
     await new Promise<void>((resolve) => {
       void io.close(() => {
         resolve();

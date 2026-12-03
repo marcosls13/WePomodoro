@@ -25,3 +25,10 @@ export function formatTime(seconds: number): string {
   const value = Math.max(0, Math.ceil(seconds));
   return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 }
+
+// How long until the displayed second changes (timerAt flips on whole seconds
+// since the start), so every tab can redraw at the same instant.
+export function msUntilNextSecond(startedAt: number, serverNow: number) {
+  if (serverNow < startedAt) return startedAt - serverNow;
+  return 1000 - ((serverNow - startedAt) % 1000);
+}

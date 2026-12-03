@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatTime, timerAt } from "./timer";
+import { formatTime, msUntilNextSecond, timerAt } from "./timer";
 
 const settings = { focusSeconds: 100, breakSeconds: 60 };
 
@@ -52,5 +52,17 @@ describe("timerAt", () => {
       phase: "focus",
       remaining: 100,
     });
+  });
+});
+
+describe("msUntilNextSecond", () => {
+  test("counts to the next whole second since the start", () => {
+    expect(msUntilNextSecond(1000, 1000)).toBe(1000);
+    expect(msUntilNextSecond(1000, 1250)).toBe(750);
+    expect(msUntilNextSecond(1000, 2999)).toBe(1);
+  });
+
+  test("waits for the start when it has not happened yet", () => {
+    expect(msUntilNextSecond(5000, 4200)).toBe(800);
   });
 });

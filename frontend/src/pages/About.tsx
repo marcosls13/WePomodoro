@@ -1,3 +1,5 @@
+import TicTacToe from "../components/Tictactoe.tsx";
+
 export default function About() {
-  return <h1>This is my about!</h1>;
+  return <TicTacToe roomId="default" />;
 }

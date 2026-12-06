@@ -189,6 +189,14 @@ recreated, preserving the named PostgreSQL volume.
 - [Socket.IO documentation](https://socket.io/docs/v4/)
 - [Vitest documentation](https://vitest.dev/)
 
+### Team Roles
+
+- Marcos: PO
+- Fer: PM
+- Manu: Tech Lead
+- Ignacio: dev
+- Rober: dev
+
 ### Use of AI
 
 <!-- TODO: describe for which tasks and which parts of the project AI was used. Be honest and specific. -->

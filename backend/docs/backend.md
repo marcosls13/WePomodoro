@@ -785,11 +785,11 @@ functions, like `src/games/rps.rules.test.ts`.
 
 The games are rock paper scissors (`rps`), Tic Tac Toe (`tictactoe`) and Cookie
 Clicker. Cookie Clicker is single-player and purely in the frontend, so it has no
-backend part. The Tic Tac Toe screen already exists and expects the view
-described by `TicTacToeView` in `frontend/src/lib/tictactoe.ts`: the move is the
-cell index (0 to 8), and the view has `board` (9 cells), `you`, `turn` and `last`,
-with a new game starting right after one finishes (the same shape as rock paper
-scissors, so no rematch event is needed).
+backend part. Tic Tac Toe is implemented in `src/games/tictactoe.rules.ts` and
+follows `TicTacToeView` in `frontend/src/lib/tictactoe.ts`: the move is the cell
+index (0 to 8); the inviter plays X and opens; a wrong turn, a taken cell or an
+invalid index is rejected; and a new game starts right after one finishes, X
+first (the same shape as rock paper scissors, so no rematch event is needed).
 
 ---
 
@@ -938,6 +938,7 @@ before commit `f93e53b` and can be mined for cases.
 | `src/games/lobby.ts`                    | Game-agnostic invitations, busy rules and matches                   |
 | `src/games/rules.ts`, `index.ts`        | The rules interface every game implements, and the registry         |
 | `src/games/rps.rules.ts`                | Rock paper scissors as a game for the lobby                         |
+| `src/games/tictactoe.rules.ts`          | Tic Tac Toe as a game for the lobby                                 |
 | `src/sockets/registerSocketHandlers.ts` | The Socket.IO server: rooms, chat, lobby, presence                  |
 | `src/sockets/types.ts`                  | The typed socket protocol (mirrored in `frontend/src/roomTypes.ts`) |
 | `src/users/users.service.ts`            | Avatars and public profiles                                         |

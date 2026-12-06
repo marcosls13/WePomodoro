@@ -1,84 +1,52 @@
-import Chat from "../components/Chat";
-import { useState, useEffect } from "react";
+import { motion, AnimatePresence, type Transition } from "motion/react";
 import Timer from "../components/Timer";
-import { CYCLE_SEC, getMode } from "../lib/timer";
-import { useParams } from "react-router";
-import NotFound from "./NotFound";
+import Chat from "../components/Chat";
+import Games from "../components/Games";
 import { useRoom } from "../hooks/useRoom";
-import { useRoomSocket } from "../hooks/useRoomSocket";
-import { socket } from "../socket";
-
-interface TimerStateMessage {
-  startedAt: number | null;
-  serverNow: number;
-}
-
-interface TimerState {
-  startedAt: number | null;
-  offset: number;
-}
-
 export default function Room() {
-  const [now, setNow] = useState(() => Date.now());
-  const [timerState, setTimerState] = useState<TimerState | null>(null);
-  const { code } = useParams();
-  const status = useRoom(code);
-  useRoomSocket(code);
-
-  const startedAt = timerState?.startedAt ?? null;
-  const running = startedAt !== null;
-  const offset = timerState?.offset ?? 0;
-  const serverNow = now + offset;
-  const elapsed =
-    startedAt === null
-      ? 0
-      : Math.max(0, Math.floor((serverNow - startedAt) / 1000));
-
-  const mode = getMode(running, elapsed % CYCLE_SEC);
-
-  useEffect(() => {
-    if (startedAt === null) return;
-    const id = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(id);
-    };
-  }, [startedAt]);
-
-  useEffect(() => {
-    function onTimerState(message: TimerStateMessage) {
-      const receivedAt = Date.now();
-      setNow(receivedAt);
-      setTimerState({
-        startedAt: message.startedAt,
-        offset: message.serverNow - receivedAt,
-      });
-    }
-    socket.on("timer:state", onTimerState);
-    return () => {
-      socket.off("timer:state", onTimerState);
-    };
-  }, []);
-
-  if (!code || status === "missing") return <NotFound />;
-  if (status === "loading" || timerState === null) return <p>Loading...</p>;
-
-  return (
-    <main className="flex flex-col md:flex-row bg-gray-200 h-dvh p-4">
-      <Timer
-        elapsed={elapsed}
-        running={running}
-        code={code}
-        onBegin={() => {
-          socket.emit("room:start");
-        }}
-      />
-      <div
-        className={`flex flex-col transition-all duration-1000 overflow-hidden ${mode === "focus" ? "flex-0 opacity-0" : "flex-1 mt-4 md:mt-0 md:ml-4"}`}
-      >
-        <Chat />
+  const room = useRoom();
+  const smoothTransition: Transition = {
+    type: "spring",
+    bounce: 0.1,
+    duration: 0.7,
+  };
+  if (!room)
+    return <p className="p-8 dark:text-white">Reconnecting to room...</p>;
+  if (room.phase === "waiting")
+    return (
+      <div className="flex flex-1 items-center justify-center p-8 text-center dark:text-white">
+        Waiting for the creator to start the room...
       </div>
-    </main>
+    );
+  const isRestTime = room.phase === "break";
+  return (
+    <>
+      <AnimatePresence>
+        {isRestTime && (
+          <motion.div
+            key="break"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={smoothTransition}
+            className="flex flex-col w-full h-dvh pt-14 p-4 md:p-6 gap-3 md:gap-4 md:flex-row items-stretch justify-center overflow-hidden"
+          >
+            <div className="w-full flex-1 min-h-0 overflow-y-auto md:h-full md:overflow-visible">
+              <Games />
+            </div>
+            <div className="w-full h-44 max-h-[30vh] shrink-0 md:h-full md:max-h-none md:w-96">
+              <Chat />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <motion.div
+        layout
+        transition={smoothTransition}
+        className={`flex rounded-2xl items-center justify-center bg-white z-40 dark:bg-slate-900 ${isRestTime ? "fixed top-4 left-4 px-4 py-2 text-sm shadow-md border border-gray-100" : "fixed inset-12 m-auto w-fit h-fit text-5xl md:text-9xl font-custom-timer"}`}
+      >
+        <Timer remaining={room.remaining} />
+      </motion.div>
+    </>
   );
 }

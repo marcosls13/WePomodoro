@@ -1,57 +1,78 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore, useState, type SubmitEvent } from "react";
 import { socket } from "../socket";
+import { request, subscribeRoom, getRoomSnapshot } from "../roomClient";
+import { errMsg } from "../api";
 
 export default function Chat() {
-  interface ChatMessage {
-    id: string;
-    text: string;
-  }
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [text, setText] = useState("");
+  const room = useSyncExternalStore(subscribeRoom, getRoomSnapshot);
+  const messages = room?.messages ?? [];
+  const [inputText, setInputText] = useState("");
+  const [error, setError] = useState("");
+  const handleSendMessage = (event: SubmitEvent) => {
+    event.preventDefault();
+    const value = inputText.trim();
+    if (!value) return;
+    setError("");
+    void request((ack) => socket.emit("chat:message", value, ack)).then(
+      () => {
+        setInputText("");
+      },
+      (err: unknown) => {
+        setError(errMsg(err));
+      },
+    );
+  };
 
-  useEffect(() => {
-    function onMessage(msg: ChatMessage) {
-      setMessages((prev) => [...prev, msg]);
-    }
-    socket.on("chat:message", onMessage);
-    return () => {
-      socket.off("chat:message", onMessage);
-    };
-  }, []);
   return (
-    <div className="flex flex-col bg-blue-500 flex-1 rounded-2xl min-h-0">
-      <ul className="flex-1 overflow-y-auto flex flex-col gap-2 p-4">
+    <div className="flex flex-col h-full p-4 bg-white rounded-3xl shadow-md border border-gray-100 dark:bg-slate-800">
+      <div className="pb-4 mb-4">
+        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+          Room Chat
+        </h3>
+      </div>
+
+      <div className="flex-grow overflow-y-auto space-y-4 pr-2 mb-4">
         {messages.map((msg) => (
-          <li
-            className="self-start max-w-[80%] rounded-2xl bg-white px-4 py-2 shadow-sm wrap-break-word"
+          <div
             key={msg.id}
+            className={`flex flex-col ${msg.senderId === socket.id ? "items-end" : "items-start"}`}
           >
-            {msg.text}
-          </li>
+            <span className="text-[10px] text-gray-400 mb-1 px-1">
+              {msg.sender}
+            </span>
+            <div
+              className={`max-w-[80%] p-3.5 rounded-2xl text-sm ${
+                msg.senderId === socket.id
+                  ? "bg-red-600 text-white rounded-br-none"
+                  : "bg-gray-100 text-gray-800 rounded-bl-none"
+              }`}
+            >
+              {msg.text}
+            </div>
+          </div>
         ))}
-      </ul>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
       <form
-        className="flex gap-2 p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const trimmed = text.trim();
-          if (!trimmed) return;
-          socket.emit("chat:message", trimmed);
-          setText("");
-        }}
+        onSubmit={handleSendMessage}
+        className="flex min-w-0 w-full gap-2 pt-2 border-t border-gray-100 dark:border-slate-700"
       >
         <input
-          className="flex-1 rounded-lg border px-3 py-2 bg-white hover:bg-gray-300"
-          value={text}
+          type="text"
+          maxLength={500}
+          value={inputText}
           onChange={(e) => {
-            setText(e.target.value);
+            setInputText(e.target.value);
           }}
+          placeholder="Escribe un mensaje..."
+          className="min-w-0 flex-1 bg-gray-50 border border-gray-200 rounded-full px-4 py-2.5 text-sm focus:outline-none focus:border-red-500 transition-colors"
         />
         <button
           type="submit"
-          className="border rounded-lg px-3 py-2 bg-white hover:bg-gray-300"
+          className="shrink-0 bg-red-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-red-700 transition-colors cursor-pointer"
         >
-          Send
+          Enviar
         </button>
       </form>
     </div>

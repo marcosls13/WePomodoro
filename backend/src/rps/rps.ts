@@ -9,18 +9,11 @@ export interface Pick {
   name: string;
 }
 
-export interface PendingPick extends Pick {
-  socketId: string;
-}
-
 const BEATS: Record<Choice, Choice> = {
   rock: "scissors",
   paper: "rock",
   scissors: "paper",
 };
-
-// One waiting player per room; the next player to pick is their opponent.
-const pendingPicks = new Map<string, PendingPick>();
 
 export function isChoice(value: unknown): value is Choice {
   return CHOICES.includes(value as Choice);
@@ -44,16 +37,4 @@ export function parsePick(value: unknown): Pick | null {
 export function getOutcome(mine: Choice, theirs: Choice): Outcome {
   if (mine === theirs) return "draw";
   return BEATS[mine] === theirs ? "win" : "lose";
-}
-
-export function getPendingPick(code: string): PendingPick | undefined {
-  return pendingPicks.get(code);
-}
-
-export function setPendingPick(code: string, pick: PendingPick): void {
-  pendingPicks.set(code, pick);
-}
-
-export function clearPendingPick(code: string): void {
-  pendingPicks.delete(code);
 }

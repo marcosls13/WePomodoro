@@ -1,1 +1,49 @@
 @import "tailwindcss";
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/GoogleSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("/fonts/Oswald-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: bold;
+  font-display: swap;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-custom: "Google Sans", sans-serif;
+  --font-custom-timer: "Oswald", sans-serif;
+  --animate-slide-up: slideUp 0.8s ease-out forwards;
+  @keyframes slideUp {
+    0% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+}
+
+/* Tomato mascot: a slow bob, off for people who ask for less motion. */
+.tomato-body {
+  transform-origin: 50% 90%;
+  animation: tomato-bob 3.2s ease-in-out infinite;
+}
+@keyframes tomato-bob {
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tomato-body {
+    animation: none;
+  }
+}

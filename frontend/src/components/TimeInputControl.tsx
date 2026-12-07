@@ -1,57 +1,71 @@
+import { useId } from "react";
+import {
+  MAX_MINUTES,
+  MIN_MINUTES,
+  onlyDigits,
+  parseMinutes,
+  stepMinutes,
+} from "../lib/minutes";
+
+// A minutes field with -/+ buttons. It holds the text exactly as typed (it can
+// be empty or out of range while the user is still typing); the parent decides
+// when to use it, with parseMinutes. Out-of-range text is marked, not corrected.
 export default function TimeInputControl({
   label,
   value,
   onChange,
-  max,
+  max = MAX_MINUTES,
 }: {
   label: string;
-  value: number;
-  onChange: (v: number) => void;
+  value: string;
+  onChange: (text: string) => void;
   max?: number;
 }) {
-  const handleDecrement = () => {
-    if (value > 1) onChange(value - 1);
-  };
-
-  const handleIncrement = () => {
-    if (max === undefined || value < max) onChange(value + 1);
-  };
+  const id = useId();
+  const minutes = parseMinutes(value, max);
+  const invalid = minutes === null;
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs font-semibold text-gray-600">{label}</label>
-      <div className="flex items-center border border-gray-200 rounded-full bg-gray-50 overflow-hidden shadow-sm">
+      <label htmlFor={id} className="text-xs font-semibold text-gray-600">
+        {label}
+      </label>
+      <div
+        className={`flex items-center border rounded-full bg-gray-50 overflow-hidden shadow-sm ${invalid ? "border-red-500" : "border-gray-200"}`}
+      >
         <button
           type="button"
-          onClick={handleDecrement}
-          className="px-4 py-2 text-gray-500 hover:bg-gray-200 transition-colors font-bold cursor-pointer"
+          aria-label={`${label}: one minute less`}
+          onClick={() => {
+            onChange(stepMinutes(value, -1, max));
+          }}
+          disabled={minutes !== null && minutes <= MIN_MINUTES}
+          className="px-4 py-2 text-gray-500 hover:bg-gray-200 transition-colors font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           -
         </button>
 
         <input
-          type="number"
-          min={1}
-          max={max}
-          step={1}
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={String(max).length}
+          aria-invalid={invalid}
           value={value}
           onChange={(e) => {
-            const next = Number(e.target.value);
-            if (Number.isFinite(next))
-              onChange(
-                Math.max(
-                  1,
-                  Math.min(max ?? Number.MAX_SAFE_INTEGER, Math.trunc(next)),
-                ),
-              );
+            onChange(onlyDigits(e.target.value));
           }}
-          className="min-w-0 flex-1 text-center bg-transparent focus:outline-none text-sm font-medium text-gray-800 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
+          className="min-w-0 flex-1 text-center bg-transparent focus:outline-none text-sm font-medium text-gray-800"
         />
 
         <button
           type="button"
-          onClick={handleIncrement}
-          disabled={max !== undefined && value >= max}
+          aria-label={`${label}: one minute more`}
+          onClick={() => {
+            onChange(stepMinutes(value, 1, max));
+          }}
+          disabled={minutes !== null && minutes >= max}
           className="px-4 py-2 text-gray-500 hover:bg-gray-200 transition-colors font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           +

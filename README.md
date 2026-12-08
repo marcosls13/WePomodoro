@@ -37,8 +37,8 @@ make
 
 This builds the images and starts all the services. Then open:
 
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3000
+- App (HTTPS, self-signed certificate: accept the browser warning): https://localhost:5173
+- Backend API: https://localhost:5173/api (the backend port is not published)
 
 Other useful commands:
 

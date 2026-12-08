@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { post } from "../api";
 import { useAuthStore, type AuthUser } from "../authStore";
@@ -13,6 +13,7 @@ export default function OAuthCallback() {
   const setSession = useAuthStore((s) => s.setSession);
   const pending = params.get("pending");
   const code = params.get("code");
+  const exchanged = useRef(false);
 
   useEffect(() => {
     if (pending) return;
@@ -20,6 +21,8 @@ export default function OAuthCallback() {
       void navigate("/", { replace: true });
       return;
     }
+	if(exchanged.current) return;
+	exchanged.current = true;
     post<{ token: string; user: AuthUser }>("/auth/oauth/exchange", { code })
       .then((res) => {
         setSession(res.token, res.user);

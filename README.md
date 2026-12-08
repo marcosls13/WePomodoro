@@ -137,15 +137,13 @@ recreated, preserving the named PostgreSQL volume.
 
 ## Team Information
 
-<!-- TODO: for each member, their role(s) (PO, PM, Tech Lead, Developer) and a brief description of their responsibilities. -->
-
-| Login    | Role(s) | Responsibilities |
-| -------- | ------- | ---------------- |
-| marcolop | TODO    | TODO             |
-| igngonza | TODO    | TODO             |
-| fdurban- | TODO    | TODO             |
-| mamaratr | TODO    | TODO             |
-| rcarpio- | TODO    | TODO             |
+| Login    | Role(s)         | Responsibilities                                                                                                                                               |
+| -------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| marcolop | Product Owner   | Defines the product vision and the features, prioritizes the backlog (GitHub Issues), reviews pull requests and validates that delivered work meets the goals. |
+| fdurban- | Project Manager | Organizes the work and deadlines, distributes tasks, runs the team meetings and tracks progress.                                                               |
+| mamaratr | Tech Lead       | Decides the architecture and the technical stack and keeps the code quality and conventions consistent.                                                        |
+| igngonza | Developer       | Implements features and fixes, writes tests and documents the code.                                                                                            |
+| rcarpio- | Developer       | Implements features and fixes, writes tests and documents the code.                                                                                            |
 
 ## Project Management
 

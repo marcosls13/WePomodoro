@@ -1,5 +1,6 @@
 import { Outlet } from "react-router";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 
 export const PublicLayout = () => {
   return (
@@ -12,9 +13,13 @@ export const PublicLayout = () => {
       <div className="relative z-20">
         <Navbar />
       </div>
-      <main className="relative z-10 flex-grow flex flex-col">
+      {/* min-h-0 lets a long page (the legal ones) scroll inside the fixed height. */}
+      <main className="relative z-10 flex-grow min-h-0 flex flex-col">
         <Outlet />
       </main>
+      <div className="relative z-10">
+        <Footer />
+      </div>
     </div>
   );
 };

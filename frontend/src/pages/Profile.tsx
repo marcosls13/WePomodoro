@@ -9,6 +9,7 @@ import ConfirmEmailButton from "../components/ConfirmEmailButton";
 import AdminPanel from "../components/AdminPanel";
 import ChangePassword from "../components/ChangePassword";
 import DeleteAccount from "../components/DeleteAccount";
+import Footer from "../components/Footer";
 
 // Same limit as the backend (users.service.ts avatarMaxBytes).
 const AVATAR_MAX_BYTES = 512 * 1024;
@@ -222,6 +223,7 @@ export default function Profile() {
         </button>
         <DeleteAccount hasPassword={user.hasPassword} />
       </div>
+      <Footer />
     </div>
   );
 }

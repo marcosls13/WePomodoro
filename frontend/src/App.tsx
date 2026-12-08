@@ -6,6 +6,8 @@ import MainPage from "./pages/MainPage";
 import RoomPage from "./pages/RoomPage";
 import Friends from "./pages/Friends";
 import Profile from "./pages/Profile";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import TermsOfService from "./pages/TermsOfService";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { ProtectedLayout, RegisteredRoute } from "./layouts/ProtectedLayout";
 import EjectedNotice from "./components/EjectedNotice";
@@ -17,6 +19,9 @@ function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/auth/oauth" element={<OAuthCallback />} />
+          {/* Public for everyone, signed in or not. */}
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<TermsOfService />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 

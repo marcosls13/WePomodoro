@@ -41,14 +41,14 @@ Production transport should provide HTTPS so bearer tokens aren't sent in clear.
 
 Environment variables:
 
-| Variable                                                                         | Default                 | Meaning                                                              |
-| -------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                   | none (required)         | PostgreSQL connection string                                         |
-| `PORT`                                                                           | `3000`                  | Listening port (1–65535)                                             |
+| Variable                                                                         | Default                  | Meaning                                                              |
+| -------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                   | none (required)          | PostgreSQL connection string                                         |
+| `PORT`                                                                           | `3000`                   | Listening port (1–65535)                                             |
 | `CORS_ORIGIN`                                                                    | `https://localhost:5173` | Comma-separated exact origins allowed to call the API                |
 | `OAUTH_REDIRECT_BASE`                                                            | `https://localhost:5173` | Public URL of this API; the provider callback URLs are built from it |
 | `FRONTEND_URL`                                                                   | `https://localhost:5173` | Where the browser is sent after a provider sign-in (one origin)      |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (same for `GITHUB_` and `FORTY_TWO_`) | empty                   | Both set enables that provider; empty disables it                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (same for `GITHUB_` and `FORTY_TWO_`) | empty                    | Both set enables that provider; empty disables it                    |
 
 Requests with no `Origin` header (curl, native clients) are accepted. A browser
 `Origin` that isn't listed gets 403. CORS is not authentication.

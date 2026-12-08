@@ -13,14 +13,18 @@ import {
   type RoomHandle,
 } from "../roomClient";
 import { errMsg } from "../api";
+import { MAX_MINUTES, MIN_MINUTES, parseMinutes } from "../lib/minutes";
 
 type PanelMode = "idle" | "create" | "join";
+
+const invalidMinutes = `Study and break must be whole minutes between ${String(MIN_MINUTES)} and ${String(MAX_MINUTES)}.`;
 
 export default function CreatePanel() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<PanelMode>("idle");
-  const [focusMinutes, setFocusMinutes] = useState(25);
-  const [breakMinutes, setBreakMinutes] = useState(5);
+  // The text of each minutes field, as typed; checked when the room is created.
+  const [focusText, setFocusText] = useState("25");
+  const [breakText, setBreakText] = useState("5");
   const [created, setCreated] = useState<RoomHandle | null>(null);
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
@@ -51,6 +55,12 @@ export default function CreatePanel() {
     setError("");
     try {
       if (target === "create") {
+        const focusMinutes = parseMinutes(focusText);
+        const breakMinutes = parseMinutes(breakText);
+        if (focusMinutes === null || breakMinutes === null) {
+          setError(invalidMinutes);
+          return;
+        }
         setCreated(
           await createRoom({
             focusSeconds: focusMinutes * 60,
@@ -127,15 +137,19 @@ export default function CreatePanel() {
             >
               <TimeInputControl
                 label="Study (min)"
-                max={60}
-                value={focusMinutes}
-                onChange={setFocusMinutes}
+                value={focusText}
+                onChange={(text) => {
+                  setFocusText(text);
+                  setError("");
+                }}
               />
               <TimeInputControl
                 label="Break (min)"
-                max={60}
-                value={breakMinutes}
-                onChange={setBreakMinutes}
+                value={breakText}
+                onChange={(text) => {
+                  setBreakText(text);
+                  setError("");
+                }}
               />
             </div>
             <SubmitButton onClick={() => void handleAction("create")}>

@@ -16,6 +16,8 @@ export interface Actor {
   userId: number | null;
   guestSessionId: string | null;
   authSessionId?: string;
+  // Set when the request was authenticated with an X-API-Key, not a session.
+  apiKeyId?: string;
 }
 
 export interface Identity {

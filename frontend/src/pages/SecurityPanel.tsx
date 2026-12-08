@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, post, errMsg } from "../api";
 import FormWrapper from "../components/FormWrapper";
 import { FormHeader } from "../components/FormHeader";
+import ApiKeys from "../components/ApiKeys";
 
 export default function SecurityPanel() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -98,6 +99,9 @@ export default function SecurityPanel() {
         {message && (
           <p className="text-sm text-gray-700 dark:text-gray-300">{message}</p>
         )}
+      </div>
+      <div className="mt-8 w-full">
+        <ApiKeys />
       </div>
     </FormWrapper>
   );

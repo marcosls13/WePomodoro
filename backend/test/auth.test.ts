@@ -87,6 +87,7 @@ async function start(ctx: Context) {
       authPerMinute: 100000,
       loginFailures: 100000,
       resetRequests: 100000,
+      apiKeyPerMinute: 3,
     },
   });
   const server = app.listen(0, "127.0.0.1");
@@ -523,5 +524,59 @@ describe("accounts without a password", () => {
     );
 
     expect(codeFor(account.user.email)).toMatch(/^\d{6}$/);
+  });
+});
+
+describe("API keys", () => {
+  const withKey = async (key: string, path: string, method = "GET") =>
+    fetch(`${base}${path}`, { method, headers: { "X-API-Key": key } });
+
+  test("create, use, limit and revoke", async () => {
+    const { token } = await user();
+    const made = await call<{ id: string; key: string }>(
+      "/api/users/me/api-keys",
+      "POST",
+      token,
+      { name: "script" },
+      201,
+    );
+    expect(made.key).toMatch(/^wp_[A-Za-z0-9_-]{43}$/);
+
+    // Only the hash is stored, and listing never shows the key.
+    const listed = await call<Record<string, unknown>[]>(
+      "/api/users/me/api-keys",
+      "GET",
+      token,
+    );
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).not.toHaveProperty("key");
+    expect(listed[0]).not.toHaveProperty("keyHash");
+
+    expect((await withKey(made.key, "/api/users/me")).status).toBe(200);
+    expect(
+      (await withKey("wp_" + "a".repeat(43), "/api/users/me")).status,
+    ).toBe(401);
+    // A key can't change the account, reach admin or mint more keys.
+    expect((await withKey(made.key, "/api/users/me", "DELETE")).status).toBe(
+      403,
+    );
+    expect((await withKey(made.key, "/api/admin/users")).status).toBe(403);
+    expect(
+      (await withKey(made.key, "/api/users/me/api-keys", "POST")).status,
+    ).toBe(403);
+
+    // The test limit is 3 requests per minute per key; one is used already.
+    expect((await withKey(made.key, "/api/friends")).status).toBe(200);
+    expect((await withKey(made.key, "/api/friends")).status).toBe(200);
+    expect((await withKey(made.key, "/api/friends")).status).toBe(429);
+
+    await call(
+      `/api/users/me/api-keys/${made.id}`,
+      "DELETE",
+      token,
+      undefined,
+      204,
+    );
+    expect((await withKey(made.key, "/api/users/me")).status).toBe(401);
   });
 });

@@ -203,7 +203,7 @@ const table = [
 // Builds the providers whose client id and secret are both set in the
 // environment; the others stay disabled.
 export function providersFromEnv(env: NodeJS.ProcessEnv) {
-  const base = new URL(env.OAUTH_REDIRECT_BASE ?? "http://localhost:3000");
+  const base = new URL(env.OAUTH_REDIRECT_BASE ?? "https://localhost:5173");
   const providers = new Map<string, OAuthProviderConfig>();
   for (const entry of table) {
     const clientId = env[`${entry.envPrefix}_CLIENT_ID`];

@@ -38,7 +38,7 @@ function createMailer(): Mailer {
   return smtp.mailer;
 }
 
-new URL(process.env.FRONTEND_URL ?? "http://localhost:5173");
+new URL(process.env.FRONTEND_URL ?? "https://localhost:5173");
 const ctx: Context = {
   db: prisma,
   now: () => new Date(),
@@ -48,7 +48,7 @@ const ctx: Context = {
 
 const app = createApp(ctx, {
   trustProxy,
-  origins: (process.env.CORS_ORIGIN ?? "http://localhost:5173")
+  origins: (process.env.CORS_ORIGIN ?? "https://localhost:5173")
     .split(",")
     .map((origin) => origin.trim()),
   onError: (error) => {
@@ -59,7 +59,7 @@ const app = createApp(ctx, {
 const server = createServer(app);
 const io: TypedServer = new Server(server, {
   cors: {
-    origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173")
+    origin: (process.env.CORS_ORIGIN ?? "https://localhost:5173")
       .split(",")
       .map((origin) => origin.trim()),
   },

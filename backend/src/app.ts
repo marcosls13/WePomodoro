@@ -26,7 +26,7 @@ export function createApp(
   // value larger than the real proxy count lets clients spoof their IP.
   app.set("trust proxy", options.trustProxy ?? 0);
 
-  const origins = options.origins ?? ["http://localhost:5173"];
+  const origins = options.origins ?? ["https://localhost:5173"];
   app.use(
     cors((req, callback) => {
       const origin = req.headers.origin;

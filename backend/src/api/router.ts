@@ -329,7 +329,7 @@ export function createRouter(
     res.cookie("oauth_state", state, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
       path: "/api/auth/oauth",
       maxAge: 10 * 60_000,
     });
@@ -340,7 +340,7 @@ export function createRouter(
   // (`?code=` or `?error=`) and never answers JSON, since it is a page navigation.
   router.get("/auth/oauth/:provider/callback", async (req, res) => {
     const frontend = (
-      process.env.FRONTEND_URL ?? "http://localhost:5173"
+      process.env.FRONTEND_URL ?? "https://localhost:5173"
     ).replace(/\/$/, "");
     const cookieState = /(?:^|;\s*)oauth_state=([^;]*)/.exec(
       req.headers.cookie ?? "",

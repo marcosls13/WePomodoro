@@ -41,14 +41,14 @@ Production transport should provide HTTPS so bearer tokens aren't sent in clear.
 
 Environment variables:
 
-| Variable                                                                         | Default                 | Meaning                                                              |
-| -------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                   | none (required)         | PostgreSQL connection string                                         |
-| `PORT`                                                                           | `3000`                  | Listening port (1–65535)                                             |
-| `CORS_ORIGIN`                                                                    | `http://localhost:5173` | Comma-separated exact origins allowed to call the API                |
-| `OAUTH_REDIRECT_BASE`                                                            | `http://localhost:3000` | Public URL of this API; the provider callback URLs are built from it |
-| `FRONTEND_URL`                                                                   | `http://localhost:5173` | Where the browser is sent after a provider sign-in (one origin)      |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (same for `GITHUB_` and `FORTY_TWO_`) | empty                   | Both set enables that provider; empty disables it                    |
+| Variable                                                                         | Default                  | Meaning                                                              |
+| -------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                   | none (required)          | PostgreSQL connection string                                         |
+| `PORT`                                                                           | `3000`                   | Listening port (1–65535)                                             |
+| `CORS_ORIGIN`                                                                    | `https://localhost:5173` | Comma-separated exact origins allowed to call the API                |
+| `OAUTH_REDIRECT_BASE`                                                            | `https://localhost:5173` | Public URL of this API; the provider callback URLs are built from it |
+| `FRONTEND_URL`                                                                   | `https://localhost:5173` | Where the browser is sent after a provider sign-in (one origin)      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (same for `GITHUB_` and `FORTY_TWO_`) | empty                    | Both set enables that provider; empty disables it                    |
 
 Requests with no `Origin` header (curl, native clients) are accepted. A browser
 `Origin` that isn't listed gets 403. CORS is not authentication.
@@ -125,7 +125,7 @@ Input rules:
 
 ## 3. API reference
 
-**Base URL:** `http://localhost:3000/api`. Send JSON with
+**Base URL:** `https://localhost:5173/api`. Send JSON with
 `Content-Type: application/json` (bodies are limited to 16 KB). Success responses
 are JSON, except 204 which has no body. UUID placeholders need real IDs; user IDs
 are integers.
@@ -447,15 +447,15 @@ Errors are JSON, for example `{ "error": "A valid Bearer token is required" }`.
 ### 3.6 Examples
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/signup \
+curl -k -X POST https://localhost:5173/api/auth/signup \
   -H 'Content-Type: application/json' \
   -d '{"email":"learner@example.com","username":"learner","password":"a-long-local-password"}'
 # then, with the emailed code:
-curl -X POST http://localhost:3000/api/auth/signup/verify \
+curl -k -X POST https://localhost:5173/api/auth/signup/verify \
   -H 'Content-Type: application/json' \
   -d '{"pendingToken":"PENDING_TOKEN","code":"123456"}'
 
-curl -X POST http://localhost:3000/api/auth/guest \
+curl -k -X POST https://localhost:5173/api/auth/guest \
   -H 'Content-Type: application/json' \
   -d '{"displayName":"Anon"}'
 ```
@@ -952,10 +952,9 @@ before commit `f93e53b` and can be mined for cases.
 environment. The old unauthenticated `users.ts` router and the `users.service.ts`
 helper were removed; everything goes through the authenticated router.
 
-**Frontend.** Call the API at `<backend>/api/...`: with `VITE_API_URL` set to the
-backend origin (for example `http://localhost:3000`), use
-`${API_URL}/api/auth/signup`, `${API_URL}/api/users`, and so on. Through Vite's
-`/api` proxy, use relative `/api/...` paths. The signup form must send a
+**Frontend.** Call the API with relative `/api/...` paths (`/api/auth/signup`,
+`/api/users`, and so on): Vite proxies them to the backend over the internal
+network, and the backend port is not published. The signup form must send a
 password and keep the returned token; every other request must send
 `Authorization: Bearer <token>` or it returns 401. The user directory exposes
 usernames, not other people's emails. Don't duplicate auth logic in React

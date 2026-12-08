@@ -51,7 +51,7 @@ function sendCode(ctx: Context, address: string, action: string, code: string) {
     `Your WePomodoro ${action} code`,
     `Your ${action} code is ${code}. It expires in ${CODE_EXPIRES_AT / 60_000} minutes.\n` +
       "If you didn't ask for this, someone may know your password: reset it " +
-      `(Sign In, then Forgot password) at ${process.env.FRONTEND_URL ?? "http://localhost:5173"}`,
+      `(Sign In, then Forgot password) at ${process.env.FRONTEND_URL ?? "https://localhost:5173"}`,
   );
 }
 

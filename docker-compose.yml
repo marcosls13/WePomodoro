@@ -29,9 +29,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     # Applies any migration the database is missing, then starts the API.
-    command: sh -c "npx prisma migrate deploy --config prisma7.config.ts && npm run dev"
-    ports:
-      - "3000:3000"
+    command: sh -c "rm -rf src/generated && npx prisma migrate deploy --config prisma7.config.ts && npm run dev"
     volumes:
       - ./backend:/app
       - /app/node_modules

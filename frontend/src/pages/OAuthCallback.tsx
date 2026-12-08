@@ -21,8 +21,8 @@ export default function OAuthCallback() {
       void navigate("/", { replace: true });
       return;
     }
-	if(exchanged.current) return;
-	exchanged.current = true;
+    if (exchanged.current) return;
+    exchanged.current = true;
     post<{ token: string; user: AuthUser }>("/auth/oauth/exchange", { code })
       .then((res) => {
         setSession(res.token, res.user);

@@ -405,6 +405,27 @@ that hook is plugged in everybody is `{ online: false, roomCode: null }`. A frie
 with a `roomCode` can be joined from the friends page: the frontend sends you to
 `/room/<roomCode>`. Friend direct messages are not built.
 
+### 3.2c API keys
+
+A registered user can create up to 5 API keys for scripts. Send one in the
+`X-API-Key` header instead of `Authorization: Bearer …`:
+
+```bash
+curl -k -H "X-API-Key: wp_..." https://localhost:5173/api/friends
+```
+
+| Method | Endpoint                     | Access                 | JSON body    | Response                                                                          |
+| ------ | ---------------------------- | ---------------------- | ------------ | --------------------------------------------------------------------------------- |
+| POST   | `/api/users/me/api-keys`     | Registered, login only | `{ "name" }` | 201 `{ id, name, createdAt, key }`: the only time the key is shown; 409 at 5 keys |
+| GET    | `/api/users/me/api-keys`     | Registered, login only | None         | 200 list of `{ id, name, createdAt, lastUsedAt }`; never the key                  |
+| DELETE | `/api/users/me/api-keys/:id` | Registered, login only | None         | 204; the key stops working at once; 404 if it isn't yours                         |
+
+A key acts as its owner on every route except `/api/auth/*`, `/api/admin/*`, the
+key routes, and `PATCH`/`DELETE /api/users/me`: those return 403 and need a login
+session. A missing or unknown key returns 401. Each key is limited to 60
+requests per minute (429 with `RateLimit` headers). Keys don't open WebSockets.
+Only a SHA-256 hash is stored, so a lost key can't be recovered, only replaced.
+
 ### 3.3 Rooms are not in the API
 
 There are no room, session or timer endpoints. A room is created, joined and
@@ -606,6 +627,19 @@ Indexes on `userId` and `expiresAt` support lookups and cleanup. Signup/login
 generate a random token, store only its hash and return the raw token once.
 Authentication hashes the presented token and **also checks expiry**: a row
 existing is not enough.
+
+### 4.2a ApiKey
+
+A script credential, created by the user and sent as `X-API-Key`.
+
+| Field        | Type          | Default / rule                   | Meaning                           |
+| ------------ | ------------- | -------------------------------- | --------------------------------- |
+| `id`         | UUID `String` | Primary key; `uuid()`            | Key ID, used to revoke it         |
+| `userId`     | `Int`         | Required foreign key → `User.id` | Owner; deleting the user cascades |
+| `name`       | `String`      | Required, at most 50 characters  | Label chosen by the user          |
+| `keyHash`    | `String`      | Unique; required                 | SHA-256 hash of the `wp_…` key    |
+| `createdAt`  | `DateTime`    | `now()`                          | Creation time                     |
+| `lastUsedAt` | `DateTime?`   | Null until first use             | Last authenticated request        |
 
 ### 4.3 GuestSession
 

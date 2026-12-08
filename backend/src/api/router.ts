@@ -56,6 +56,11 @@ import {
   requestPasswordReset,
   verifyResetCode,
 } from "../auth/reset.service.js";
+import {
+  createApiKey,
+  deleteApiKey,
+  listApiKeys,
+} from "../auth/apikey.service.js";
 import { sendVerificationCode, verifyEmail } from "../auth/verify.service.js";
 import { getUserStatistics } from "../stats/stats.service.js";
 import {
@@ -114,12 +119,15 @@ export interface RateLimits {
   loginFailures: number;
   /** Password-reset emails per address per 15 minutes (stops mail bombing). */
   resetRequests: number;
+  /** Requests per API key per minute. */
+  apiKeyPerMinute: number;
 }
 
 export const defaultRateLimits: RateLimits = {
   authPerMinute: 20,
   loginFailures: 8,
   resetRequests: 3,
+  apiKeyPerMinute: 60,
 };
 
 // Rate-limit key from a string field of the JSON body, falling back to the IP.
@@ -407,6 +415,30 @@ export function createRouter(
     next();
   });
 
+  // An API key is for scripts: it can't touch login, security or admin routes,
+  // nor change or delete the account, and it can't mint more keys.
+  router.use((req, res, next) => {
+    if (
+      actor(res).apiKeyId &&
+      (/^\/(admin|auth)(\/|$)/.test(req.path) ||
+        req.path.startsWith("/users/me/api-keys") ||
+        (req.path === "/users/me" && req.method !== "GET"))
+    )
+      throw new ApiError(403, "This endpoint requires a login session");
+    next();
+  });
+  router.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: limits.apiKeyPerMinute,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      skip: (_req, res) => !actor(res).apiKeyId,
+      keyGenerator: (_req, res) => `apikey:${actor(res).apiKeyId ?? ""}`,
+      handler: tooMany("API key rate limit exceeded; try again shortly"),
+    }),
+  );
+
   // Registered accounts must prove their email before using anything but the
   // routes needed to verify it, fix a mistyped address, or leave.
   const unverifiedOk = new Set([
@@ -584,6 +616,23 @@ export function createRouter(
 
   router.delete("/users/me/avatar", async (req, res) => {
     await clearAvatar(ctx, actor(res));
+    res.sendStatus(204);
+  });
+
+  router.post("/users/me/api-keys", async (req, res) => {
+    res
+      .status(201)
+      .json(
+        await createApiKey(ctx, actor(res), text(body(req).name, "name", 50)),
+      );
+  });
+
+  router.get("/users/me/api-keys", async (_req, res) => {
+    res.json(await listApiKeys(ctx, actor(res)));
+  });
+
+  router.delete("/users/me/api-keys/:id", async (req, res) => {
+    await deleteApiKey(ctx, actor(res), uuid(req.params.id));
     res.sendStatus(204);
   });
 

@@ -135,6 +135,20 @@ export async function createGuest(ctx: Context, displayName: string) {
 }
 
 export async function authenticate(ctx: Context, req: Request): Promise<Actor> {
+  const apiKey = req.headers["x-api-key"];
+  if (apiKey !== undefined) {
+    if (typeof apiKey !== "string" || !/^wp_[A-Za-z0-9_-]{43}$/.test(apiKey))
+      throw new ApiError(401, "A valid API key is required");
+    const row = await ctx.db.apiKey.findUnique({
+      where: { keyHash: tokenHash(apiKey) },
+    });
+    if (!row) throw new ApiError(401, "Invalid API key");
+    await ctx.db.apiKey.update({
+      where: { id: row.id },
+      data: { lastUsedAt: ctx.now() },
+    });
+    return { userId: row.userId, guestSessionId: null, apiKeyId: row.id };
+  }
   const authorization = req.headers.authorization;
   if (!authorization || !/^Bearer [A-Za-z0-9_-]{43}$/.test(authorization))
     throw new ApiError(401, "A valid Bearer token is required");

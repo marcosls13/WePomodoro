@@ -43,6 +43,7 @@ model User {
 
   avatar             UserAvatar?
   authSessions       AuthSession[]
+  apiKeys            ApiKey[]
   emailTokens        EmailToken[]
   twoFactorEnabledAt DateTime?
   oAuthAccounts      OAuthAccount[]
@@ -74,6 +75,20 @@ model AuthSession {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// Long-lived credential for scripts, sent as the X-API-Key header. Only a hash
+// is stored; the key itself is shown once, when it is created.
+model ApiKey {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     Int
+  name       String
+  keyHash    String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // One-time links sent by email: address verification and password reset.

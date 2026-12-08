@@ -25,7 +25,8 @@ is committed):
 - `backend/.env`: copy `backend/.env.example` and fill in the email and OAuth
   values you need. `DATABASE_URL` is not set there: Docker Compose points the
   backend at the local `db` container.
-- `frontend/.env`: copy `frontend/.env.example`.
+
+The frontend reads no environment variables, so it has no `.env`.
 
 ### Run the project
 
@@ -128,9 +129,10 @@ refetch the authorized Friends list. Reconnecting refetches too. The existing
 10-second refresh remains as a fallback for list changes and missed events.
 Profile statistics still refresh only on opening/reloading Profile.
 
-Run `make ci` for unit tests, lint, formatting and builds. The removed backend
-`test/` suite is not run: these checks do not replace database/API integration tests.
-For the merge sequence, complete final files and browser checks, see [guide.md](guide.md).
+Run `make ci` for unit tests, lint, formatting and builds. The database-backed
+tests (auth, OAuth, API keys) run separately with `npm run test:db:up`, then
+`npm run test:db`, then `npm run test:db:down`, from `backend/`. Full API and
+data-model documentation is in [backend/docs/backend.md](backend/docs/backend.md).
 After changing dependencies, run `make` to rebuild the images and start the
 services. `make up` renews anonymous node_modules volumes when containers are
 recreated, preserving the named PostgreSQL volume.
@@ -147,32 +149,131 @@ recreated, preserving the named PostgreSQL volume.
 
 ## Project Management
 
-<!-- TODO: how the work is organized (task distribution, meetings), tools used (GitHub Issues, Trello, ...) and communication channels (Discord, Slack, ...). -->
+- **Task organization:** every piece of work starts as a GitHub Issue, is built
+  on its own branch (`feat/…`, `fix/…`, `docs/…`) and lands in `main` through a
+  pull request that another member reviews. Issues #8 to #32 track the work so far.
+- **Quality gate:** a GitHub Actions workflow (`.github/workflows/ci.yml`) runs
+  lint, formatting, build and tests for the backend and the frontend on every pull request.
+- **Meetings and communication:** <!-- TODO: how often the team meets and the channel used (Discord, Slack, ...). -->
 
 ## Technical Stack
 
-- **Frontend:** React, TypeScript, Vite, React Router, Tailwind CSS, Socket.IO client
+- **Frontend:** React, TypeScript, Vite, React Router, Tailwind CSS, Zustand, Socket.IO client
 - **Backend:** Node.js, Express, TypeScript, Socket.IO, Prisma, PostgreSQL
-- **Containerization:** Docker, Docker Compose
-- **Tooling:** ESLint, Prettier, Vitest
+- **Containerization:** Docker, Docker Compose (one command: `make`)
+- **Tooling:** ESLint, Prettier, Vitest, GitHub Actions
 
-<!-- TODO: database system and why it was chosen, and justification for the major technical choices. -->
+**Why these choices**
+
+- **PostgreSQL:** the data is relational (accounts, friendships, sessions) and
+  needs strict constraints and transactions, for example saving a game result for
+  both players at once. Prisma gives a typed schema and versioned migrations.
+- **Express + Socket.IO:** a small, well-known framework, and Socket.IO adds
+  rooms, reconnection and fallbacks for the realtime timer, chat and games.
+- **React + Vite + Tailwind:** a component model fits the many small screens
+  (timer, chat, games), Vite gives fast reloads in Docker, and Tailwind keeps the styling consistent.
+- **Rooms in memory:** rooms are short-lived, so they are not stored in the
+  database. The tradeoff is that a backend restart closes them.
+- **HTTPS:** the Vite dev server serves the app over HTTPS with a self-signed
+  certificate and proxies `/api` and `/socket.io` to the backend. The backend
+  port is not published, so every outside connection is HTTPS and only traffic
+  between containers is plain HTTP.
 
 ## Database Schema
 
-<!-- TODO: diagram or description of the tables/collections, their relationships, and key fields and types. -->
+PostgreSQL, managed with Prisma (`backend/prisma/schema.prisma`; migrations in
+`backend/prisma/migrations`). Passwords are salted scrypt hashes, and session,
+API-key and email tokens are stored only as SHA-256 hashes.
+
+```mermaid
+erDiagram
+  User ||--o| UserAvatar : has
+  User ||--o| UserStat : has
+  User ||--o{ AuthSession : "logs in with"
+  User ||--o{ ApiKey : owns
+  User ||--o{ OAuthAccount : "links to"
+  User ||--o{ EmailToken : receives
+  User ||--o{ LoginChallenge : "2FA attempts"
+  User ||--o{ Friendship : "requests / receives"
+```
+
+| Table | Key fields | Purpose |
+| --- | --- | --- |
+| `User` | `id`, unique `email` and `username`, `passwordHash?`, `emailVerifiedAt?`, `twoFactorEnabledAt?`, `role` (`USER` / `ADMIN`) | Registered accounts |
+| `UserAvatar` | `userId`, `contentType`, `data` (PNG/JPEG/WebP, up to 512 KB) | Profile picture stored in the database |
+| `UserStat` | `userId`, `focusedSeconds`, `wins`, `losses` | Lifetime study time and minigame results |
+| `AuthSession` | `tokenHash`, `expiresAt`, `userId` | One login (7 days) |
+| `GuestSession` | `displayName`, `tokenHash`, `expiresAt` | Guests that join rooms without an account |
+| `ApiKey` | `keyHash`, `name`, `lastUsedAt?`, `userId` | Script credentials (`X-API-Key`) |
+| `Friendship` | `requesterId`, `addresseeId`, `status` (`PENDING` / `ACCEPTED`) | Friend requests and friends |
+| `OAuthAccount`, `OAuthCode` | provider (`GOOGLE`, `GITHUB`, `FORTY_TWO`), provider user id | Sign-in with an external provider |
+| `EmailToken`, `LoginChallenge`, `PendingSignup` | hashed code, `expiresAt`, attempt counters | Email verification, password reset, 2FA and signup codes |
+
+Rooms, chat history and games are not stored. The full field-by-field reference is in
+[backend/docs/backend.md](backend/docs/backend.md#4-data-model).
 
 ## Features List
 
-<!-- TODO: implemented features, a short description of each, and who worked on them. -->
+| Feature | What it does |
+| --- | --- |
+| Pomodoro rooms | Create a room with a 6-character code; everyone in it shares one focus/break timer. Durations are set at creation (25/5 by default, 60 minutes at most). |
+| Room chat | Live chat in the room; the last 100 messages are kept in memory and sent on join. |
+| Minigames during breaks | Rock paper scissors and Tic Tac Toe between two room members by invitation, plus a single-player Cookie Clicker. The server decides every result and saves wins and losses. |
+| Accounts | Sign up with email and password, with an emailed confirmation code; sign in, sign out, reset a forgotten password. |
+| Sign in with Google, GitHub or 42 | OAuth 2.0; 42 logins are reserved to 42 accounts. |
+| Two-factor authentication | Optional emailed code at login. |
+| Guests | Join a room with just a display name, without an account. |
+| Profile | Edit username, email and password; upload an avatar (a default is shown otherwise); study time and game statistics; delete the account. |
+| Friends | Send, accept and remove requests; see who is online and in which room, and join them. |
+| Administration | Admins list, create, edit and delete users and guests, and reset a user's 2FA. |
+| API keys | Create, list and revoke keys to call the API from scripts (see below). |
+| Privacy Policy and Terms of Service | Linked from the footer. |
+| Safety | Input validation on both sides, rate limits on login, signup and API keys, HTTPS-only access. |
+
+Who built what is in [Individual Contributions](#individual-contributions).
 
 ## Modules
 
-<!-- TODO: chosen modules (Major = 2 pts, Minor = 1 pt), point total (14 minimum), justification, how each was implemented and who worked on it. -->
+14 points are required. We claim **19**.
+
+| Category | Module | Type | Pts | How it is implemented |
+| --- | --- | --- | --- | --- |
+| Web | Frontend and backend frameworks | Major | 2 | React (frontend) and Express (backend) |
+| Web | Real-time features with WebSockets | Major | 2 | Socket.IO: shared timer, room chat, invitations, games, friends presence, reconnection within 15 seconds |
+| Web | Users interact with each other | Major | 2 | Room chat, profile pages and a friends system. There are no private direct messages. |
+| Web | Public API | Major | 2 | `/api` with a per-user `X-API-Key`, rate limiting (60 requests/minute per key), documentation and endpoints for GET, POST, PUT and DELETE |
+| Web | ORM | Minor | 1 | Prisma |
+| User management | Standard user management | Major | 2 | Edit profile, avatar upload with a default, friends with online status, profile page |
+| User management | Advanced permissions | Major | 2 | `USER` and `ADMIN` roles, admin CRUD on users and guests, admin-only views and routes |
+| User management | OAuth 2.0 | Minor | 1 | Google, GitHub and 42 |
+| User management | Two-factor authentication | Minor | 1 | Emailed one-time code at login, turned on and off from Profile |
+| Gaming | Complete web game | Major | 2 | Rock paper scissors and Tic Tac Toe, live, with clear win/loss rules |
+| Gaming | Remote players | Major | 2 | Two players on different computers; the server keeps a match for 15 seconds after a disconnect so a reload resumes it |
+| | **Total** | | **19** | |
+
+**API keys.** Create one in Profile, under Security. Send it as a header:
+
+```bash
+curl -k -H "X-API-Key: wp_..." https://localhost:5173/api/friends
+```
+
+A key acts as its owner on every route except login, admin, key management and
+account changes (`PATCH` / `DELETE /api/users/me`). Details are in
+[backend/docs/backend.md](backend/docs/backend.md#32c-api-keys).
 
 ## Individual Contributions
 
-<!-- TODO: what each member contributed, and the challenges faced and how they were overcome. -->
+Based on the Git history and the pull requests.
+
+| Member | Contributions |
+| --- | --- |
+| marcolop | Pomodoro timer page and the synced rooms with break chat; Docker build cache; product backlog and pull request reviews. |
+| fdurban- | Frontend base: layouts, routing, protected routes, Zustand auth store, the friends page, email confirmation, the first timer and its focus/break transitions. |
+| mamaratr | Backend and integration: the API, auth (email confirmation, OAuth, two-factor, guests, password reset), roles and admin, friends, avatars, statistics, rate limiting, connecting frontend and backend, the Cookie Clicker minigame, the games lobby, HTTPS-only access and API keys. |
+| igngonza | Rock paper scissors between room members; the CI workflow for lint, format and build. |
+| rcarpio- | Tic Tac Toe (issue #22), Privacy Policy and Terms of Service pages, the room time inputs fix, and the README roles. |
+
+<!-- TODO: add the challenges the team faced and how they were overcome. -->
 
 ## Resources
 
@@ -189,4 +290,11 @@ recreated, preserving the named PostgreSQL volume.
 
 ### Use of AI
 
-<!-- TODO: describe for which tasks and which parts of the project AI was used. Be honest and specific. -->
+We used AI assistants (Claude Code) as a helper and reviewed what they produced
+before merging it.
+
+- **Docker and HTTPS:** diagnosing the backend crash caused by a half-written Prisma client, and moving the app to HTTPS-only access.
+- **API keys:** the design review, then drafting the schema, service, routes, tests, panel and docs, which we checked by running the tests and trying it by hand.
+- **Documentation:** drafting and updating README and backend documentation, and checking the subject's module requirements against the code.
+
+<!-- TODO: each member adds the tasks where they used AI (and where they did not). -->

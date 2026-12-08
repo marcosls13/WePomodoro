@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { InputField } from "./InputField";
 import FormWrapper from "./FormWrapper";
 import { PasswordField } from "./PasswordField";
@@ -77,6 +78,17 @@ export default function SignUpForm() {
           }}
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          By signing up you agree to our{" "}
+          <Link to="/terms" className="font-semibold text-red-600">
+            Terms of Service
+          </Link>{" "}
+          and{" "}
+          <Link to="/privacy" className="font-semibold text-red-600">
+            Privacy Policy
+          </Link>
+          .
+        </p>
         <SubmitButton>Sign Up</SubmitButton>
       </form>
     </FormWrapper>

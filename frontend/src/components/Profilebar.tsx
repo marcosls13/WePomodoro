@@ -45,10 +45,11 @@ export default function Profilebar() {
   const exit = async () => {
     try {
       await post("/auth/logout");
-    } finally {
-      logout();
-      void navigate("/");
+    } catch {
+      // The session is already gone on the server; sign out locally anyway.
     }
+    logout();
+    void navigate("/");
   };
 
   return (

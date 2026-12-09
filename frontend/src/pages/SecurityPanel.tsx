@@ -4,6 +4,7 @@ import FormWrapper from "../components/FormWrapper";
 import { FormHeader } from "../components/FormHeader";
 import ApiKeys from "../components/ApiKeys";
 import { PasswordField } from "../components/PasswordField";
+import { InputField } from "../components/InputField";
 
 export default function SecurityPanel() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -82,7 +83,9 @@ export default function SecurityPanel() {
         />
 
         {codeSent && (
-          <input
+          <InputField
+            id="code"
+            label="Code"
             type="text"
             placeholder="6 digit code"
             value={code}

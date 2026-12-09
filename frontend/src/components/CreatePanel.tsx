@@ -14,6 +14,7 @@ import {
 } from "../roomClient";
 import { errMsg } from "../api";
 import { MAX_MINUTES, MIN_MINUTES, parseMinutes } from "../lib/minutes";
+import { InputField } from "./InputField";
 
 type PanelMode = "idle" | "create" | "join";
 
@@ -169,7 +170,8 @@ export default function CreatePanel() {
               ${mode === "join" ? "max-h-20 opacity-100 mb-4 transform scale-100" : "max-h-0 opacity-0 mb-0 transform scale-95"}
             `}
             >
-              <input
+              <InputField
+                id="room-code"
                 type="text"
                 maxLength={6}
                 autoCapitalize="characters"
@@ -179,7 +181,6 @@ export default function CreatePanel() {
                   setCode(e.target.value.toUpperCase());
                 }}
                 placeholder="Room code"
-                className="px-4 py-3 border-2 border-black rounded-full font-mono focus:outline-none focus:border-red-600 placeholder:font-custom w-full dark:text-white"
               />
             </div>
             <SubmitButton onClick={() => void handleAction("join")}>

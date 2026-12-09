@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { socket } from "../socket";
 import { api, post, errMsg } from "../api";
+import { InputField } from "../components/InputField";
 
 interface Presence {
   online: boolean;
@@ -177,13 +178,15 @@ export default function Friends() {
           }}
           className="flex items-center gap-2"
         >
-          <input
+          <InputField
+            id="username-input"
+            type="text"
+            maxLength={32}
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
             }}
             placeholder="Add by username"
-            className="w-44 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           />
           <button
             type="submit"

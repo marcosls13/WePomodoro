@@ -2,6 +2,7 @@ import { useSyncExternalStore, useState, type SubmitEvent } from "react";
 import { socket } from "../socket";
 import { request, subscribeRoom, getRoomSnapshot } from "../roomClient";
 import { errMsg } from "../api";
+import { InputField } from "./InputField";
 
 export default function Chat() {
   const room = useSyncExternalStore(subscribeRoom, getRoomSnapshot);
@@ -58,15 +59,16 @@ export default function Chat() {
         onSubmit={handleSendMessage}
         className="flex min-w-0 w-full gap-2 pt-2 border-t border-gray-100 dark:border-slate-700"
       >
-        <input
+        <InputField
+          id="chat-input"
           type="text"
           maxLength={500}
           value={inputText}
+          autoComplete="off"
           onChange={(e) => {
             setInputText(e.target.value);
           }}
           placeholder="Write a message..."
-          className="min-w-0 flex-1 bg-gray-50 border border-gray-200 rounded-full px-4 py-2.5 text-sm focus:outline-none focus:border-red-500 transition-colors"
         />
         <button
           type="submit"

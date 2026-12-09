@@ -10,6 +10,7 @@ import AdminPanel from "../components/AdminPanel";
 import ChangePassword from "../components/ChangePassword";
 import DeleteAccount from "../components/DeleteAccount";
 import Footer from "../components/Footer";
+import { InputField } from "../components/InputField";
 
 // Same limit as the backend (users.service.ts avatarMaxBytes).
 const AVATAR_MAX_BYTES = 512 * 1024;
@@ -156,15 +157,10 @@ export default function Profile() {
           className="pt-5 border-t border-gray-100 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-end gap-3"
         >
           <div className="flex-grow max-w-sm">
-            <label
-              htmlFor="username-input"
-              className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
-            >
-              Username
-            </label>
-            <input
+            <InputField
               id="username-input"
               type="text"
+              label="Username"
               value={usernameDraft}
               onChange={(e) => {
                 setUsernameInput(e.target.value);

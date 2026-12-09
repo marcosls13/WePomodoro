@@ -10,6 +10,7 @@ import AdminPanel from "../components/AdminPanel";
 import ChangePassword from "../components/ChangePassword";
 import DeleteAccount from "../components/DeleteAccount";
 import Footer from "../components/Footer";
+import { InputField } from "../components/InputField";
 
 // Same limit as the backend (users.service.ts avatarMaxBytes).
 const AVATAR_MAX_BYTES = 512 * 1024;
@@ -42,7 +43,7 @@ export default function Profile() {
 
     if (!trimmed) {
       setSubmitState("error");
-      setErrorMessage("El username no puede estar vacío.");
+      setErrorMessage("Username cannot be empty.");
       return;
     }
 
@@ -94,7 +95,7 @@ export default function Profile() {
 
   if (!user)
     return (
-      <div className="animate-pulse text-gray-500 p-8">Cargando perfil...</div>
+      <div className="animate-pulse text-gray-500 p-8">Loading profile...</div>
     );
 
   const isUnchanged = usernameDraft.trim() === currentUsername;
@@ -107,13 +108,13 @@ export default function Profile() {
             <div className="relative w-24 h-24 rounded-full bg-gray-100 dark:bg-slate-800 border-2 border-gray-200 dark:border-slate-700 overflow-hidden flex-shrink-0 shadow-inner">
               <img
                 src={`/api/users/${String(user.id)}/avatar?v=${String(avatarVersion)}`}
-                alt={`Avatar de ${user.username}`}
+                alt={`Avatar of ${user.username}`}
                 className="w-full h-full object-cover"
               />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Información de Perfil
+                Profile information
               </h1>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -156,22 +157,17 @@ export default function Profile() {
           className="pt-5 border-t border-gray-100 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-end gap-3"
         >
           <div className="flex-grow max-w-sm">
-            <label
-              htmlFor="username-input"
-              className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
-            >
-              Username
-            </label>
-            <input
+            <InputField
               id="username-input"
               type="text"
+              label="Username"
               value={usernameDraft}
               onChange={(e) => {
                 setUsernameInput(e.target.value);
                 if (submitState !== "idle") setSubmitState("idle");
                 if (errorMessage) setErrorMessage(null);
               }}
-              placeholder="Nuevo username"
+              placeholder="New username"
               className="w-full px-4 py-2.5 rounded-full border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-sm font-mono text-gray-900 dark:text-white focus:outline-none focus:border-red-600 transition-colors"
             />
           </div>
@@ -181,12 +177,12 @@ export default function Profile() {
             disabled={submitState === "saving" || isUnchanged}
             className="px-6 py-2.5 rounded-full bg-gray-900 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer dark:bg-red-600 dark:hover:bg-red-500"
           >
-            {submitState === "saving" ? "Guardando..." : "Update username"}
+            {submitState === "saving" ? "Saving..." : "Update username"}
           </button>
 
           {submitState === "saved" && (
             <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 sm:pb-2.5">
-              Username actualizado
+              Username updated
             </span>
           )}
           {errorMessage && (
@@ -219,7 +215,7 @@ export default function Profile() {
           onClick={() => void handleLogout()}
           className="px-5 py-2.5 rounded-full bg-gray-900 text-white text-sm font-semibold hover:bg-gray-700 transition-colors cursor-pointer dark:bg-slate-800"
         >
-          Cerrar sesión
+          Close session
         </button>
         <DeleteAccount hasPassword={user.hasPassword} />
       </div>

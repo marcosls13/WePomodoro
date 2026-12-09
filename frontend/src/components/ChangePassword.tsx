@@ -60,6 +60,7 @@ export default function ChangePassword() {
           label="Current password"
           required
           value={current}
+          placeholder="Enter your current password"
           onChange={(e) => {
             setCurrent(e.target.value);
           }}
@@ -70,6 +71,7 @@ export default function ChangePassword() {
             label="New password"
             required
             value={next}
+            placeholder="New password"
             onChange={(e) => {
               setNext(e.target.value);
             }}
@@ -79,6 +81,7 @@ export default function ChangePassword() {
             label="Confirm password"
             required
             value={repeat}
+            placeholder="Confirm password"
             onChange={(e) => {
               setRepeat(e.target.value);
             }}

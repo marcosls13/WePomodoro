@@ -6,6 +6,7 @@ interface PasswordFieldProps {
   id: string;
   label: string;
   value: string;
+  placeholder?: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   required?: boolean;
 }
@@ -16,6 +17,7 @@ export function PasswordField({
   value,
   onChange,
   required,
+  placeholder,
 }: PasswordFieldProps) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -28,6 +30,7 @@ export function PasswordField({
         value={value}
         onChange={onChange}
         required={required}
+        placeholder={placeholder}
         style={{ paddingRight: "3rem" }}
       />
       {/* The input is 46px high and is the last child, so bottom-0 + h-[46px] centres the eye on it. */}

@@ -112,6 +112,7 @@ export default function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
             label="Password"
             required
             value={password}
+            placeholder="Enter your password"
             onChange={(e) => {
               setPassword(e.target.value);
             }}

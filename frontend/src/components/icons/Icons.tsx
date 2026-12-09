@@ -1,12 +1,10 @@
 import type { SVGProps } from "react";
 
-// 1. Definimos la configuración global por defecto
 const DEFAULT_SIZE = 24;
-const DEFAULT_COLOR = "#FFFFFF"; // Sigue heredando el color del texto del padre
+const DEFAULT_COLOR = "#FFFFFF";
 
-// 2. Creamos un tipo personalizado que hereda de las propiedades nativas de un SVG
 interface IconProps extends SVGProps<SVGSVGElement> {
-  size?: number; // Opcional, por si algún día quieres cambiar uno en específico
+  size?: number;
 }
 
 export const FortyTwoIcon = ({

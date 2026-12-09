@@ -3,6 +3,8 @@ import { api, post, errMsg } from "../api";
 import FormWrapper from "../components/FormWrapper";
 import { FormHeader } from "../components/FormHeader";
 import ApiKeys from "../components/ApiKeys";
+import { PasswordField } from "../components/PasswordField";
+import { InputField } from "../components/InputField";
 
 export default function SecurityPanel() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -22,7 +24,7 @@ export default function SecurityPanel() {
   }, []);
 
   if (enabled === null)
-    return <p className="text-gray-500">{message || "Cargando..."}</p>;
+    return <p className="text-gray-500">{message || "Loading..."}</p>;
 
   const action = enabled ? "disable" : "enable";
 
@@ -31,7 +33,7 @@ export default function SecurityPanel() {
     try {
       await post(`/auth/2fa/${action}/request`, { password });
       setCodeSent(true);
-      setMessage("Te hemos enviado un código por email.");
+      setMessage("We have sent you a code by email.");
     } catch (err) {
       setMessage(errMsg(err));
     }
@@ -47,8 +49,8 @@ export default function SecurityPanel() {
       setPassword("");
       setMessage(
         enabled
-          ? "Verificación en dos pasos desactivada."
-          : "Verificación en dos pasos activada.",
+          ? "Two-factor authentication disabled."
+          : "Two-factor authentication enabled.",
       );
     } catch (err) {
       setMessage(errMsg(err));
@@ -62,23 +64,30 @@ export default function SecurityPanel() {
     <FormWrapper>
       <FormHeader
         title="Two-Factor Authentication"
-        subtitle={`Verificación en dos pasos: ${enabled ? "activada" : "desactivada"}`}
+        subtitle={`2FA: ${enabled ? "active" : "inactive"}`}
       />
-      <div className="flex flex-col w-full gap-4 mt-4">
-        <input
-          type="password"
-          placeholder="Tu contraseña"
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+        }}
+        className="flex flex-col w-full gap-4 mt-4"
+      >
+        <PasswordField
+          id="password"
+          label="Password"
+          placeholder="Your password"
           value={password}
           onChange={(e) => {
             setPassword(e.target.value);
           }}
-          className={input}
         />
 
         {codeSent && (
-          <input
+          <InputField
+            id="code"
+            label="Code"
             type="text"
-            placeholder="Código de 6 dígitos"
+            placeholder="6 digit code"
             value={code}
             onChange={(e) => {
               setCode(e.target.value);
@@ -89,17 +98,18 @@ export default function SecurityPanel() {
 
         <div className="flex gap-3">
           <button
+            type="submit"
             onClick={() => void (codeSent ? confirm() : requestCode())}
             className="px-4 py-2 rounded-full bg-red-600 text-white text-sm font-semibold hover:bg-red-700 cursor-pointer"
           >
-            {codeSent ? "Confirmar" : enabled ? "Desactivar" : "Activar"}
+            {codeSent ? "Confirm" : enabled ? "Disable" : "Enable"}
           </button>
         </div>
 
         {message && (
           <p className="text-sm text-gray-700 dark:text-gray-300">{message}</p>
         )}
-      </div>
+      </form>
       <div className="mt-8 w-full">
         <ApiKeys />
       </div>

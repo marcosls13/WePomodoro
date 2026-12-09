@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, post, errMsg } from "../api";
+import { InputField } from "./InputField";
 
 interface ApiKey {
   id: string;
@@ -91,8 +92,9 @@ export default function ApiKeys() {
         ))}
       </ul>
 
-      <div className="flex gap-3">
-        <input
+      <div className="flex gap-3 items-center">
+        <InputField
+          id="key-name"
           type="text"
           placeholder="Key name"
           maxLength={50}
@@ -100,7 +102,6 @@ export default function ApiKeys() {
           onChange={(e) => {
             setName(e.target.value);
           }}
-          className="w-full rounded-2xl border-2 border-black px-4 py-2 text-sm focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
         />
         <button
           onClick={() => void create()}

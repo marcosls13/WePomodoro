@@ -92,6 +92,7 @@ export default function SignInForm() {
               label="Username"
               required
               value={username}
+              placeholder="Enter your username"
               onChange={(e) => {
                 setUsername(e.target.value);
               }}
@@ -101,6 +102,7 @@ export default function SignInForm() {
               label="Password"
               required
               value={password}
+              placeholder="Enter your password"
               onChange={(e) => {
                 setPassword(e.target.value);
               }}

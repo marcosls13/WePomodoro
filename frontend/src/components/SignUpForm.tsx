@@ -73,6 +73,7 @@ export default function SignUpForm() {
           label="Password"
           required
           value={password}
+          placeholder="Enter your password"
           onChange={(e) => {
             setPassword(e.target.value);
           }}

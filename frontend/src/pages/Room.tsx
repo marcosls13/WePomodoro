@@ -34,7 +34,7 @@ export default function Room() {
             <div className="w-full flex-1 min-h-0 overflow-y-auto md:h-full md:overflow-visible">
               <Games />
             </div>
-            <div className="w-full h-44 max-h-[30vh] shrink-0 md:h-full md:max-h-none md:w-96">
+            <div className="w-full h-[50vh] max-h-[55vh] shrink-0 md:h-full md:max-h-none md:w-[28rem] lg:w-[34rem] xl:w-[40rem] 2xl:w-[46rem]">
               <Chat />
             </div>
           </motion.div>
